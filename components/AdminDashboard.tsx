@@ -69,6 +69,12 @@ const AdminDashboard: React.FC = () => {
         }
     }, [navigate]);
 
+    useEffect(() => {
+        const openResetConfirm = () => setShowResetConfirm(true);
+        window.addEventListener('open-admin-reset-confirm', openResetConfirm);
+        return () => window.removeEventListener('open-admin-reset-confirm', openResetConfirm);
+    }, []);
+
     const activeLevel = levels.find(l => l.id === activeTab);
 
     const handleAddLesson = (e: React.FormEvent) => {
@@ -319,7 +325,7 @@ const AdminDashboard: React.FC = () => {
             <div className="science-gradient pt-20 md:pt-28 pb-16 md:pb-20 text-white text-center px-4">
                 <h1 className="text-3xl md:text-5xl font-extrabold mb-2 md:mb-3">لوحة تحكم المعلم</h1>
                 <p className="text-sky-100 text-base md:text-xl">إدارة الفيديوهات والمذكرات لكل مرحلة دراسية</p>
-                <div className="mt-6 flex flex-wrap justify-center gap-2 md:gap-4">
+                <div className="mt-6 hidden md:flex flex-wrap justify-center gap-2 md:gap-4">
                     <button
                         onClick={() => setShowResetConfirm(true)}
                         className="bg-white/10 hover:bg-white/20 px-3 md:px-5 py-2 rounded-full transition-all text-xs md:text-sm"

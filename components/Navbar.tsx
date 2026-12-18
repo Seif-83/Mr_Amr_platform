@@ -9,10 +9,23 @@ const Navbar: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const navigate = useNavigate();
   const isStudentLoggedIn = sessionStorage.getItem('student_logged_in') === 'true';
+  const isAdminLoggedIn = sessionStorage.getItem('admin_authenticated') === 'true';
   const studentName = sessionStorage.getItem('student_name') || '';
   const studentLevel = sessionStorage.getItem('student_level') || '';
   const { levels } = useContentStore();
   const { updateStudent } = useStudentStore();
+
+  const handleAdminLogout = () => {
+    sessionStorage.removeItem('admin_authenticated');
+    setIsMenuOpen(false);
+    navigate('/admin-login');
+  };
+
+  const handleAdminReset = () => {
+    setIsMenuOpen(false);
+    navigate('/admin');
+    window.setTimeout(() => window.dispatchEvent(new Event('open-admin-reset-confirm')), 0);
+  };
 
   const handleStudentLogout = () => {
     sessionStorage.removeItem('student_logged_in');
@@ -41,7 +54,7 @@ const Navbar: React.FC = () => {
 
           <div className="hidden md:flex items-center space-x-reverse space-x-6">
             <Link to="/" className="text-gray-600 hover:text-sky-600 font-medium transition-colors">الرئيسية</Link>
-            {isStudentLoggedIn ? (
+            {isAdminLoggedIn ? null : isStudentLoggedIn ? (
               <div className="flex items-center gap-3">
                 <a
                   href="https://ipn.eg/S/amrmohsenhassanaly/instapay/21x3Xu"
@@ -129,7 +142,43 @@ const Navbar: React.FC = () => {
                 الرئيسية 🏠
               </Link>
 
-              {isStudentLoggedIn ? (
+              {isAdminLoggedIn ? (
+                <div className="bg-sky-50 rounded-2xl p-4 mt-2 space-y-2">
+                  <button
+                    onClick={handleAdminReset}
+                    className="w-full py-3 px-4 rounded-xl bg-white text-gray-700 font-bold text-right hover:bg-sky-100 transition-all"
+                  >
+                    🔄 استعادة
+                  </button>
+                  <Link
+                    to="/admin/students"
+                    onClick={() => setIsMenuOpen(false)}
+                    className="block w-full py-3 px-4 rounded-xl bg-white text-gray-700 font-bold text-right hover:bg-sky-100 transition-all"
+                  >
+                    👥 الطلاب
+                  </Link>
+                  <Link
+                    to="/admin/exams"
+                    onClick={() => setIsMenuOpen(false)}
+                    className="block w-full py-3 px-4 rounded-xl bg-white text-gray-700 font-bold text-right hover:bg-sky-100 transition-all"
+                  >
+                    📝 اختبارات
+                  </Link>
+                  <Link
+                    to="/admin/exam-results"
+                    onClick={() => setIsMenuOpen(false)}
+                    className="block w-full py-3 px-4 rounded-xl bg-white text-gray-700 font-bold text-right hover:bg-sky-100 transition-all"
+                  >
+                    📊 النتائج
+                  </Link>
+                  <button
+                    onClick={handleAdminLogout}
+                    className="w-full py-3 px-4 rounded-xl bg-red-500 text-white font-bold text-right hover:bg-red-600 transition-all"
+                  >
+                    🚪 خروج
+                  </button>
+                </div>
+              ) : isStudentLoggedIn ? (
                 <div className="bg-sky-50 rounded-2xl p-4 mt-2">
                   <div className="text-right mb-3">
                     <span className="text-xs text-gray-500 block mb-1">مرحباً بك</span>

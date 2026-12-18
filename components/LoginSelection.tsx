@@ -1,8 +1,7 @@
 
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-
-const ADMIN_PASSWORD = 'amr-admin-2025';
+import { ADMIN_PASSWORD } from '../constants';
 
 const LoginSelection: React.FC = () => {
     const navigate = useNavigate();

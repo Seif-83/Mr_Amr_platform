@@ -1,6 +1,8 @@
 
 import { PrepData } from './types';
 
+export const ADMIN_PASSWORD = 'Amr@0111664511';
+
 export const VALID_ACCESS_CODES = [
   '123',
   'amr-2025',
@@ -20,7 +22,7 @@ export const PREP_LEVELS_DATA: PrepData[] = [
     id: '1st-prep',
     title: '1st Prep',
     titleAr: 'الصف الأول الإعدادي',
-    image: 'sections/1st.png',
+    image: 'sections/1st.jpeg',
     description: 'Explore the basics of matter, energy, and living organisms.',
     lessons: []
   },
@@ -28,7 +30,7 @@ export const PREP_LEVELS_DATA: PrepData[] = [
     id: '2nd-prep',
     title: '2nd Prep',
     titleAr: 'الصف الثاني الإعدادي',
-    image: 'sections/2nd.png',
+    image: 'sections/2nd.jpeg',
     description: 'Dive deep into periodic tables, waves, and sound mechanics.',
     lessons: []
   },
@@ -36,7 +38,7 @@ export const PREP_LEVELS_DATA: PrepData[] = [
     id: '3rd-prep',
     title: '3rd Prep',
     titleAr: 'الصف الثالث الإعدادي',
-    image: 'sections/3rd.png',
+    image: 'sections/3rd.jpeg',
     description: 'Master physics, genetics, and the wonders of the universe.',
     lessons: []
   }
