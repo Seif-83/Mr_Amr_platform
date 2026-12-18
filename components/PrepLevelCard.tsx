@@ -12,7 +12,7 @@ const PrepLevelCard: React.FC<Props> = ({ data }) => {
     <div className="group bg-white rounded-3xl shadow-sm hover:shadow-xl transition-all border border-gray-100 overflow-hidden flex flex-col h-full">
       <div className="aspect-video relative overflow-hidden">
         <img
-          src={data.image}
+          src={data.image.startsWith('/') ? data.image : `/${data.image}`}
           alt={data.title}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
         />

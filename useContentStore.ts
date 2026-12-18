@@ -28,10 +28,15 @@ export function useContentStore() {
             if (snapshot.exists()) {
                 const data = snapshot.val() as PrepData[];
                 const rawLevels = (Array.isArray(data) ? data : Object.values(data)) as PrepData[];
-                const validated = rawLevels.map(level => ({
-                    ...level,
-                    lessons: level.lessons || []
-                }));
+                const validated = rawLevels.map(level => {
+                    const defaultLevel = PREP_LEVELS_DATA.find(item => item.id === level.id);
+                    const normalizedImage = level.image?.replace('/sections/', 'sections/').replace(/sections\/(1st|2nd|3rd)\.png$/, 'sections/$1.jpeg');
+                    return {
+                        ...level,
+                        image: normalizedImage || defaultLevel?.image || level.image,
+                        lessons: level.lessons || []
+                    };
+                });
                 setLevels(validated);
             } else {
                 console.log('useContentStore: No data found, seeding defaults...');

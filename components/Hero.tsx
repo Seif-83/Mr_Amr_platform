@@ -33,7 +33,7 @@ const Hero: React.FC = () => {
           <div className="lg:col-span-5 relative order-2">
             <div className="relative mx-auto w-full rounded-[3rem] shadow-2xl overflow-hidden ring-12 ring-white/50 backdrop-blur-sm">
               <img
-                className="w-full object-cover aspect-video lg:aspect-square"
+                className="w-full object-cover aspect-video"
                 src={siteSettings.heroImage}
                 alt="Math Learning"
               />

@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { useContentStore } from '../useContentStore';
@@ -14,6 +14,16 @@ const Navbar: React.FC = () => {
   const studentLevel = sessionStorage.getItem('student_level') || '';
   const { levels } = useContentStore();
   const { updateStudent } = useStudentStore();
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isMenuOpen]);
 
   const handleAdminLogout = () => {
     sessionStorage.removeItem('admin_authenticated');
@@ -126,7 +136,7 @@ const Navbar: React.FC = () => {
 
           {/* Drawer - Slides from Right to Left */}
           <div
-            className="absolute top-0 right-0 bottom-0 w-3/4 max-w-xs bg-white shadow-2xl flex flex-col animate-slide-in-right"
+            className="absolute top-0 right-0 bottom-0 w-3/4 max-w-xs bg-white shadow-2xl flex flex-col animate-slide-in-right overflow-hidden"
           >
             {/* Drawer Header */}
             <div className="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
@@ -137,7 +147,7 @@ const Navbar: React.FC = () => {
             </div>
 
             {/* Drawer Links - vertically scrollable if needed */}
-            <div className="flex-1 overflow-y-auto py-4 px-4 space-y-2">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 px-4 space-y-2" style={{ WebkitOverflowScrolling: 'touch' }}>
               <Link to="/" onClick={() => setIsMenuOpen(false)} className="block text-right text-lg font-medium text-gray-700 hover:text-sky-600 py-3 px-4 rounded-xl hover:bg-sky-50 transition-all border-b border-gray-50">
                 الرئيسية 🏠
               </Link>
