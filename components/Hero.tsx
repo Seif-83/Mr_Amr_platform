@@ -19,7 +19,7 @@ const Hero: React.FC = () => {
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-teal-400 opacity-75" />
                   <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-teal-500" />
                 </span>
-                منصة تعليمية للمرحلة الإعدادية
+                منصة Easy Math التعليمية
               </span>
             </Reveal>
 
