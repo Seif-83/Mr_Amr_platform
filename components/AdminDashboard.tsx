@@ -102,7 +102,12 @@ const AdminDashboard: React.FC = () => {
             showSuccess(`تم التحسين ✓ (${r.files} ملف، ${r.images} صورة) — المنصة الآن أسرع بكثير`);
         } catch (err) {
             setOptimizeMsg('');
-            showError(err);
+            const message = err instanceof Error ? err.message : String(err);
+            if (/permission[_ -]?denied|PERMISSION_DENIED/i.test(message)) {
+                showError(new Error('تعذر تحسين الملفات لأن قواعد Firebase ترفض الوصول لمسار lesson_assets أو platform_content. افتح Firebase Console وحدّث قواعد Realtime Database للسماح بالقراءة والكتابة لهذه المسارات.'));
+            } else {
+                showError(err);
+            }
         } finally {
             setOptimizing(false);
         }
