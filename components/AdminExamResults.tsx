@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useExamStore } from '../useExamStore';
 import { ExamResult } from '../types';
@@ -15,6 +16,15 @@ const AdminExamResults: React.FC = () => {
   const { status: shotStatus, src: shotSrc } = useFileUrl(previewScreenshot ?? undefined, Boolean(previewScreenshot));
 
   useEffect(() => { if (selected) load(selected); }, [selected]);
+
+  useEffect(() => {
+    if (!previewScreenshot) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [previewScreenshot]);
 
   const load = async (examId: string) => {
     setLoading(true);
@@ -279,9 +289,9 @@ const AdminExamResults: React.FC = () => {
         </div>
       </div>
 
-      {previewScreenshot && (
+      {previewScreenshot && createPortal(
         <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setPreviewScreenshot(null)}>
-          <div className="bg-white rounded-3xl p-6 max-w-2xl w-full shadow-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="bg-white rounded-3xl p-6 max-w-2xl w-full shadow-2xl max-h-[90vh] overflow-y-auto overscroll-contain" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-lg text-gray-800">🖼️ صورة نتيجة الطالب</h3>
               <button onClick={() => setPreviewScreenshot(null)} className="text-gray-400 hover:text-gray-600 text-xl font-bold">✕</button>
@@ -294,7 +304,8 @@ const AdminExamResults: React.FC = () => {
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
