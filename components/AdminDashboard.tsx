@@ -150,11 +150,16 @@ const AdminDashboard: React.FC = () => {
             description: v.description.trim()
         })) : [];
 
-        const formattedPdfs = addMode === 'pdf' ? newPdfs.map(p => ({
-            id: p.id,
-            title: p.title.trim(),
-            pdfUrl: p.pdfUrl.trim()
-        })) : [];
+        const formattedPdfs = addMode === 'pdf' ? newPdfs.map(p => {
+            const t = p.title.trim();
+            const u = p.pdfUrl.trim();
+            const isTitleUrl = /^https?:\/\//i.test(t);
+            return {
+                id: p.id,
+                title: (!u && isTitleUrl) ? 'مذكرة PDF' : t,
+                pdfUrl: u || (isTitleUrl ? t : '')
+            };
+        }) : [];
 
         const lessonData: any = {
             id: lessonId,
@@ -260,11 +265,16 @@ const AdminDashboard: React.FC = () => {
             description: v.description.trim()
         }));
 
-        const formattedPdfs = newPdfs.map(p => ({
-            id: p.id,
-            title: p.title.trim(),
-            pdfUrl: p.pdfUrl.trim()
-        }));
+        const formattedPdfs = newPdfs.map(p => {
+            const t = p.title.trim();
+            const u = p.pdfUrl.trim();
+            const isTitleUrl = /^https?:\/\//i.test(t);
+            return {
+                id: p.id,
+                title: (!u && isTitleUrl) ? 'مذكرة PDF' : t,
+                pdfUrl: u || (isTitleUrl ? t : '')
+            };
+        });
 
         const updateData: any = {
             title: newTitle.trim(),

@@ -479,23 +479,35 @@ const NoteLessonCard: React.FC<{ lesson: Lesson; levelId: string }> = ({ lesson,
         {lesson.description && <p className="mb-6 text-sm leading-relaxed text-slate-500">{lesson.description}</p>}
 
         <div className="space-y-3">
-          {pdfs.map((pdf, idx) =>
-            needsFetch(pdf.pdfUrl) ? (
+          {pdfs.map((pdf, idx) => {
+            const rawUrl = (pdf.pdfUrl || '').trim();
+            const titleStr = (pdf.title || '').trim();
+            const resolvedUrl = rawUrl || (/^https?:\/\//i.test(titleStr) ? titleStr : '');
+            const displayTitle = titleStr && !/^https?:\/\//i.test(titleStr) ? titleStr : (titleStr || lesson.title);
+
+            return needsFetch(resolvedUrl) ? (
               <button
                 key={pdf.id}
                 type="button"
                 className={rowClass}
-                onMouseEnter={() => prefetchFile(pdf.pdfUrl)}
-                onClick={() => setOpenPdf({ title: pdf.title || lesson.title, url: pdf.pdfUrl })}
+                onMouseEnter={() => prefetchFile(resolvedUrl)}
+                onClick={() => setOpenPdf({ title: displayTitle, url: resolvedUrl })}
               >
-                {rowInner(idx, pdf.title)}
+                {rowInner(idx, displayTitle)}
               </button>
             ) : (
-              <a key={pdf.id} href={pdf.pdfUrl} target="_blank" rel="noopener noreferrer" className={rowClass}>
-                {rowInner(idx, pdf.title)}
+              <a
+                key={pdf.id}
+                href={resolvedUrl || '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={e => { if (!resolvedUrl) e.preventDefault(); }}
+                className={rowClass}
+              >
+                {rowInner(idx, displayTitle)}
               </a>
-            )
-          )}
+            );
+          })}
         </div>
       </div>
 
