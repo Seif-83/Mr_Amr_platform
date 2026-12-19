@@ -126,7 +126,7 @@ const StudentManagement: React.FC = () => {
                         {filteredStudents.map((student, index) => (
                             <div
                                 key={student.id}
-                                className="grid grid-cols-1 md:grid-cols-12 gap-4 p-6 border-b border-gray-50 hover:bg-sky-50/30 transition-all items-center"
+                                className="hidden md:grid md:grid-cols-12 gap-4 p-6 border-b border-gray-50 hover:bg-sky-50/30 transition-all items-center"
                             >
                                 <div className="hidden md:flex col-span-1 justify-center">
                                     <div className="w-8 h-8 bg-sky-100 text-sky-600 rounded-lg flex items-center justify-center font-bold text-sm">
@@ -174,6 +174,46 @@ const StudentManagement: React.FC = () => {
                                 </div>
                             </div>
                         ))}
+                        <div className="md:hidden">
+                            {filteredStudents.map(student => (
+                                <div key={`mobile-${student.id}`} className="border-b border-gray-100 p-4">
+                                    <div className="rounded-3xl bg-white p-5 shadow-sm">
+                                        <div className="flex items-center justify-between gap-3">
+                                            <div className="flex min-w-0 items-center gap-3">
+                                                <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-teal-400 font-bold text-white">
+                                                    {student.name.charAt(0)}
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <p className="truncate font-black text-gray-900">{student.name}</p>
+                                                    <p className="text-xs text-gray-400">طالب مسجل</p>
+                                                </div>
+                                            </div>
+                                            <button onClick={() => setDeleteConfirm(student.id)} className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-500" title="حذف الطالب">
+                                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                            </button>
+                                        </div>
+                                        <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
+                                            <div className="rounded-xl bg-gray-50 p-3">
+                                                <p className="text-xs text-gray-400">المرحلة</p>
+                                                <p className="mt-1 font-bold text-gray-700">{student.level === '1st-prep' ? 'الأول الإعدادي' : student.level === '2nd-prep' ? 'الثاني الإعدادي' : student.level === '3rd-prep' ? 'الثالث الإعدادي' : 'غير محدد'}</p>
+                                            </div>
+                                            <div className="rounded-xl bg-gray-50 p-3" dir="ltr">
+                                                <p className="text-right text-xs text-gray-400">الهاتف</p>
+                                                <p className="mt-1 text-right font-bold text-gray-700">{student.phone}</p>
+                                            </div>
+                                            <div className="col-span-2 rounded-xl bg-gray-50 p-3">
+                                                <p className="text-xs text-gray-400">التسجيل</p>
+                                                <p className="mt-1 text-xs font-bold text-gray-700">{formatDate(student.loginDate)}</p>
+                                            </div>
+                                            <div className="col-span-2 rounded-xl bg-gray-50 p-3">
+                                                <p className="text-xs text-gray-400">آخر ظهور</p>
+                                                <p className="mt-1 text-xs font-bold text-gray-700">{formatDate(student.lastSeen)}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 )}
             </div>

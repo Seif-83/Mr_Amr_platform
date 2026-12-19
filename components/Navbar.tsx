@@ -88,16 +88,10 @@ const Navbar: React.FC = () => {
   return (
     <nav className="sticky top-0 z-50 px-3 pt-3 md:px-6">
       <div
-        className={`glass glass-pill mx-auto flex max-w-6xl items-center justify-between px-4 transition-all duration-500 md:px-6 ${scrolled ? 'h-14 shadow-2xl' : 'h-16'}`}
+        className={`glass glass-pill relative mx-auto flex max-w-6xl items-center justify-between px-4 transition-all duration-500 md:px-6 ${scrolled ? 'h-14 shadow-2xl' : 'h-16'}`}
       >
         {/* Brand */}
-        <Link to="/" className="group relative z-10 flex items-center gap-3">
-          <span
-            className="icon-tile h-10 w-10 rounded-2xl font-black transition-transform duration-500 group-hover:rotate-[360deg]"
-            style={{ ['--tile-a' as any]: '#0284c7', ['--tile-b' as any]: '#14b8a6' }}
-          >
-            <span className="relative text-2xl leading-none" style={{ fontFamily: 'Outfit, serif' }}>π</span>
-          </span>
+        <Link to="/" className="group relative z-10 flex items-center">
           <span className="hidden text-lg font-black text-slate-800 sm:block">
             الأستاذ <span className="text-gradient">عمرو محسن</span>
           </span>
@@ -156,7 +150,7 @@ const Navbar: React.FC = () => {
         <button
           onClick={() => setIsMenuOpen(true)}
           aria-label="القائمة"
-          className="relative z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/60 text-slate-600 shadow-[inset_0_1px_1px_#fff] transition-transform active:scale-90 md:hidden"
+          className="absolute right-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/60 text-slate-600 shadow-[inset_0_1px_1px_#fff] transition-transform active:scale-90 md:hidden"
         >
           <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16m-7 6h7" /></svg>
         </button>
