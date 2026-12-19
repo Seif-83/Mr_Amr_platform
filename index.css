@@ -34,6 +34,9 @@
 html {
   scroll-behavior: smooth;
   min-height: 100%;
+  height: auto;
+  overflow-x: clip;
+  overflow-y: auto;
 }
 
 body {
@@ -43,6 +46,9 @@ body {
   direction: rtl;
   color: var(--ink);
   min-height: 100%;
+  height: auto;
+  overflow-x: clip;
+  overflow-y: visible;
   background:
     linear-gradient(160deg, #e6f3ff 0%, #eafaf6 48%, #f0eaff 100%) fixed;
   overscroll-behavior-y: auto;
@@ -51,8 +57,10 @@ body {
 
 #root {
   min-height: 100%;
+  height: auto;
   width: 100%;
   overflow-x: clip;
+  overflow-y: visible;
 }
 
 ::selection {

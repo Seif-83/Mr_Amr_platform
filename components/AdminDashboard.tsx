@@ -1,11 +1,12 @@
 
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, Link } from 'react-router-dom';
 import { useContentStore } from '../useContentStore';
 import { useExamStore } from '../useExamStore';
 import { PrepLevel, Lesson } from '../types';
 import { isUploadedFile } from '../assetStore';
-import { DEFAULT_SITE_SETTINGS } from '../constants';
+import { DEFAULT_SITE_SETTINGS, ADMIN_PASSWORD } from '../constants';
 
 // Converts any YouTube URL format to embed format
 function convertToEmbedUrl(url: string): string {
@@ -46,6 +47,8 @@ const AdminDashboard: React.FC = () => {
     const [addMode, setAddMode] = useState<'video' | 'pdf' | null>(null);
     const [deleteConfirm, setDeleteConfirm] = useState<{ levelId: string; lessonId: string } | null>(null);
     const [showResetConfirm, setShowResetConfirm] = useState(false);
+    const [resetPassword, setResetPassword] = useState('');
+    const [resetPasswordError, setResetPasswordError] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
     const [editingLesson, setEditingLesson] = useState<{ levelId: string; lessonId: string } | null>(null);
     const [showImageSettings, setShowImageSettings] = useState(false);
@@ -75,11 +78,32 @@ const AdminDashboard: React.FC = () => {
         }
     }, [navigate]);
 
+    const openResetConfirmModal = () => {
+        setResetPassword('');
+        setResetPasswordError('');
+        setShowResetConfirm(true);
+    };
+
+    const closeResetConfirmModal = () => {
+        setShowResetConfirm(false);
+        setResetPassword('');
+        setResetPasswordError('');
+    };
+
     useEffect(() => {
-        const openResetConfirm = () => setShowResetConfirm(true);
-        window.addEventListener('open-admin-reset-confirm', openResetConfirm);
-        return () => window.removeEventListener('open-admin-reset-confirm', openResetConfirm);
+        window.addEventListener('open-admin-reset-confirm', openResetConfirmModal);
+        return () => window.removeEventListener('open-admin-reset-confirm', openResetConfirmModal);
     }, []);
+
+    useEffect(() => {
+        const anyModalOpen = Boolean(editingLesson || deleteConfirm || codesModalOpen || showResetConfirm);
+        if (!anyModalOpen) return;
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => {
+            document.body.style.overflow = prevOverflow;
+        };
+    }, [editingLesson, deleteConfirm, codesModalOpen, showResetConfirm]);
 
     const activeLevel = levels.find(l => l.id === activeTab);
 
@@ -277,9 +301,14 @@ const AdminDashboard: React.FC = () => {
         showSuccess('تم تحديث الدرس بنجاح ✓');
     };
 
-    const handleReset = () => {
+    const handleReset = (e?: React.FormEvent) => {
+        if (e) e.preventDefault();
+        if (resetPassword.trim() !== ADMIN_PASSWORD) {
+            setResetPasswordError('كلمة المرور غير صحيحة');
+            return;
+        }
         resetToDefaults();
-        setShowResetConfirm(false);
+        closeResetConfirmModal();
         showSuccess('تم استعادة المحتوى الافتراضي ✓');
     };
 
@@ -382,14 +411,14 @@ const AdminDashboard: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen pb-20 relative z-10">
+        <div className="min-h-screen pb-20 relative z-10 overflow-visible">
             {/* Header */}
             <div className="page-banner pt-12 md:pt-16 pb-24 md:pb-28 text-white text-center px-4">
                 <h1 className="text-3xl md:text-5xl font-extrabold mb-2 md:mb-3">لوحة تحكم المعلم</h1>
                 <p className="text-sky-100 text-base md:text-xl">إدارة الفيديوهات والمذكرات لكل مرحلة دراسية</p>
                 <div className="mt-6 hidden md:flex flex-wrap justify-center gap-2 md:gap-4">
                     <button
-                        onClick={() => setShowResetConfirm(true)}
+                        onClick={openResetConfirmModal}
                         className="bg-white/10 hover:bg-white/20 px-3 md:px-5 py-2 rounded-full transition-all text-xs md:text-sm"
                     >
                         🔄 استعادة
@@ -544,7 +573,7 @@ const AdminDashboard: React.FC = () => {
 
                 {/* Active Level Content */}
                 {activeLevel && (
-                    <div className="bg-glass rounded-[2rem] shadow-xl border border-white/50 overflow-hidden">
+                    <div className="bg-glass rounded-[2rem] shadow-xl border border-white/50 overflow-visible">
                         {/* Level Header */}
                         <div className="p-4 md:p-8 border-b border-gray-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 md:gap-4">
                             <div>
@@ -876,9 +905,9 @@ const AdminDashboard: React.FC = () => {
             </div>
 
             {/* Delete Confirmation Modal */}
-            {deleteConfirm && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4 animate-fade-in">
-                    <div className="bg-white rounded-3xl p-10 max-w-md w-full text-center shadow-2xl">
+            {deleteConfirm && createPortal(
+                <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fade-in">
+                    <div className="bg-white rounded-3xl p-10 max-w-md w-full text-center shadow-2xl max-h-[90vh] overflow-y-auto overscroll-contain">
                         <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">
                             <svg className="w-10 h-10 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
@@ -901,13 +930,14 @@ const AdminDashboard: React.FC = () => {
                             </button>
                         </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
 
             {/* Edit Lesson Modal */}
-            {editingLesson && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4 overflow-auto">
-                    <div className="bg-white rounded-3xl p-8 max-w-2xl w-full shadow-2xl my-8">
+            {editingLesson && createPortal(
+                <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+                    <div className="bg-white rounded-3xl p-6 md:p-8 max-w-2xl w-full shadow-2xl max-h-[90vh] overflow-y-auto overscroll-contain">
                         <div className="flex items-center justify-between mb-6">
                             <h3 className="text-3xl font-bold text-gray-900">تعديل الدرس</h3>
                             <button
@@ -1141,13 +1171,14 @@ const AdminDashboard: React.FC = () => {
                             </div>
                         </form>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
 
             {/* Codes Modal */}
-            {codesModalOpen && selectedLessonId && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4 animate-fade-in">
-                    <div className="bg-white rounded-3xl p-8 max-w-2xl w-full text-right shadow-2xl">
+            {codesModalOpen && selectedLessonId && createPortal(
+                <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fade-in">
+                    <div className="bg-white rounded-3xl p-8 max-w-2xl w-full text-right shadow-2xl max-h-[90vh] overflow-y-auto overscroll-contain">
                         <div className="flex items-start justify-between mb-4">
                             <div>
                                 <h3 className="text-2xl font-bold">🎟️ إدارة أكواد الدرس</h3>
@@ -1245,34 +1276,53 @@ const AdminDashboard: React.FC = () => {
                             </div>
                         </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
 
             {/* Reset Confirmation Modal */}
-            {showResetConfirm && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4 animate-fade-in">
-                    <div className="bg-white rounded-3xl p-10 max-w-md w-full text-center shadow-2xl">
+            {showResetConfirm && createPortal(
+                <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fade-in">
+                    <form onSubmit={handleReset} className="bg-white rounded-3xl p-8 md:p-10 max-w-md w-full text-center shadow-2xl max-h-[90vh] overflow-y-auto overscroll-contain">
                         <div className="w-20 h-20 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-6">
                             <span className="text-4xl">🔄</span>
                         </div>
                         <h3 className="text-2xl font-bold text-gray-900 mb-3">استعادة المحتوى الافتراضي</h3>
-                        <p className="text-gray-500 mb-8">سيتم حذف جميع التعديلات واستعادة المحتوى الأصلي. هل أنت متأكد؟</p>
+                        <p className="text-gray-500 mb-6">سيتم حذف جميع التعديلات واستعادة المحتوى الأصلي. أدخل كلمة مرور لوحة التحكم للتأكيد:</p>
+                        <div className="mb-6 text-right">
+                            <input
+                                type="password"
+                                autoFocus
+                                value={resetPassword}
+                                onChange={(e) => {
+                                    setResetPassword(e.target.value);
+                                    if (resetPasswordError) setResetPasswordError('');
+                                }}
+                                placeholder="كلمة مرور لوحة التحكم"
+                                className="w-full px-4 py-3.5 rounded-2xl border border-gray-200 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-center font-bold text-gray-800 transition-all"
+                            />
+                            {resetPasswordError && (
+                                <p className="text-red-500 text-sm font-bold mt-2 text-center">{resetPasswordError}</p>
+                            )}
+                        </div>
                         <div className="flex gap-4">
                             <button
-                                onClick={() => setShowResetConfirm(false)}
+                                type="button"
+                                onClick={closeResetConfirmModal}
                                 className="flex-1 py-4 bg-gray-100 text-gray-700 rounded-2xl font-bold hover:bg-gray-200 transition-all"
                             >
                                 إلغاء
                             </button>
                             <button
-                                onClick={handleReset}
+                                type="submit"
                                 className="flex-1 py-4 bg-amber-500 text-white rounded-2xl font-bold hover:bg-amber-600 transition-all"
                             >
                                 استعادة
                             </button>
                         </div>
-                    </div>
-                </div>
+                    </form>
+                </div>,
+                document.body
             )}
         </div>
     );

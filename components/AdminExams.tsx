@@ -1,4 +1,4 @@
-import { compressImage } from '../assetStore';
+import { compressImage, saveAsset, deleteAssets, isAssetRef, assetIdOf } from '../assetStore';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useExamStore } from '../useExamStore';
@@ -17,6 +17,11 @@ const AdminExams: React.FC = () => {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [externalLink, setExternalLink] = useState('');
+  const [attachmentUrl, setAttachmentUrl] = useState('');
+  const [attachmentType, setAttachmentType] = useState<'pdf' | 'image' | ''>('');
+  const [attachmentName, setAttachmentName] = useState('');
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [levelId, setLevelId] = useState<PrepLevel>(validRequestedLevel);
   const [timeLimit, setTimeLimit] = useState<number | null>(null);
   const [questions, setQuestions] = useState<any[]>([]);
@@ -50,8 +55,53 @@ const AdminExams: React.FC = () => {
 
   const removeQuestion = (id: string) => setQuestions(qs => qs.filter(q => q.id !== id));
 
+  const handleAttachmentUpload = async (file: File | null) => {
+    if (!file) return;
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    const isImg = file.type.startsWith('image/');
+    if (!isPdf && !isImg) {
+      alert('يرجى اختيار ملف PDF أو صورة فقط');
+      return;
+    }
+    setUploadingAttachment(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => resolve(ev.target?.result as string);
+        reader.onerror = () => reject(new Error('تعذر قراءة الملف'));
+        reader.readAsDataURL(file);
+      });
+      const processed = isImg ? await compressImage(dataUrl, 1200, 0.82) : dataUrl;
+      const storedUrl = await saveAsset(processed);
+      if (isAssetRef(attachmentUrl)) {
+        deleteAssets([assetIdOf(attachmentUrl)]).catch(() => undefined);
+      }
+      setAttachmentUrl(storedUrl);
+      setAttachmentType(isPdf ? 'pdf' : 'image');
+      setAttachmentName(file.name);
+    } catch (err: any) {
+      console.error(err);
+      alert(err?.message || 'فشل رفع الملف');
+    } finally {
+      setUploadingAttachment(false);
+    }
+  };
+
+  const clearAttachment = () => {
+    if (isAssetRef(attachmentUrl)) {
+      deleteAssets([assetIdOf(attachmentUrl)]).catch(() => undefined);
+    }
+    setAttachmentUrl('');
+    setAttachmentType('');
+    setAttachmentName('');
+  };
+
   const handleCreate = async () => {
-    if (!title.trim() || questions.length === 0) return alert('يرجى إدخال عنوان وتساؤل واحد على الأقل');
+    const trimmedLink = externalLink.trim();
+    if (!title.trim()) return alert('يرجى إدخال عنوان الاختبار');
+    if (questions.length === 0 && !trimmedLink && !attachmentUrl) {
+      return alert('يرجى إضافة سؤال واحد على الأقل، أو إدخال رابط الاختبار، أو إرفاق ملف PDF / صورة');
+    }
     setSaving(true);
     try {
       await createExam({
@@ -68,10 +118,18 @@ const AdminExams: React.FC = () => {
           correctOptionIndex: q.correctOptionIndex,
           points: q.points
         })),
+        ...(trimmedLink ? { externalLink: trimmedLink } : {}),
+        ...(attachmentUrl && attachmentType ? { attachmentUrl, attachmentType } : {}),
         timeLimitMinutes: timeLimit,
         published: publishNow
       });
-      setTitle(''); setDescription(''); setQuestions([]);
+      setTitle('');
+      setDescription('');
+      setExternalLink('');
+      setAttachmentUrl('');
+      setAttachmentType('');
+      setAttachmentName('');
+      setQuestions([]);
       alert(publishNow ? 'تم إنشاء الاختبار ونشره للطلاب' : 'تم إنشاء الاختبار كمسودة');
     } catch (err) {
       console.error(err);
@@ -98,8 +156,52 @@ const AdminExams: React.FC = () => {
               {levels.map(l => <option key={l.id} value={l.id}>{l.titleAr}</option>)}
             </select>
             <input type="number" min={1} className="p-3 rounded-xl border" placeholder="زمن الاختبار (دقائق)" value={timeLimit ?? ''} onChange={e=>setTimeLimit(e.target.value ? Number(e.target.value) : null)} />
-            <input className="p-3 rounded-xl border col-span-2" placeholder="وصف الاختبار (اختياري)" value={description} onChange={e=>setDescription(e.target.value)} />
-            <label className="col-span-2 flex items-center gap-3 rounded-xl border bg-white p-3">
+            <input className="p-3 rounded-xl border col-span-1 md:col-span-2" placeholder="وصف الاختبار (اختياري)" value={description} onChange={e=>setDescription(e.target.value)} />
+            <input
+              type="url"
+              dir="ltr"
+              className="p-3 rounded-xl border col-span-1 md:col-span-2 text-right"
+              placeholder="رابط الاختبار (مثل Google Forms أو رابط خارجي - اختياري)"
+              value={externalLink}
+              onChange={e => setExternalLink(e.target.value)}
+            />
+            <div className="col-span-1 md:col-span-2 rounded-xl border bg-white p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-bold text-gray-700">إرفاق ملف الاختبار (PDF أو صورة - اختياري)</p>
+                  <p className="text-xs text-gray-400 mt-0.5">يمكنك رفع الاختبار كملف PDF أو صورة للطلاب</p>
+                </div>
+                <label className="cursor-pointer px-4 py-2 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold rounded-xl text-sm transition-colors border border-sky-200">
+                  {uploadingAttachment ? '⏳ جاري الرفع...' : '📎 اختر PDF أو صورة'}
+                  <input
+                    type="file"
+                    accept="application/pdf,image/*"
+                    className="hidden"
+                    disabled={uploadingAttachment}
+                    onChange={e => {
+                      const f = e.target.files?.[0] || null;
+                      handleAttachmentUpload(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              </div>
+              {attachmentUrl && (
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm">
+                  <span className="font-bold text-emerald-700 truncate">
+                    {attachmentType === 'pdf' ? '📄' : '🖼️'} تم إرفاق: {attachmentName || (attachmentType === 'pdf' ? 'ملف PDF' : 'صورة')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={clearAttachment}
+                    className="text-red-500 hover:text-red-700 font-bold shrink-0"
+                  >
+                    إزالة
+                  </button>
+                </div>
+              )}
+            </div>
+            <label className="col-span-1 md:col-span-2 flex items-center gap-3 rounded-xl border bg-white p-3">
               <input type="checkbox" checked={publishNow} onChange={e => setPublishNow(e.target.checked)} />
               <span className="font-bold text-gray-700">نشر الاختبار للطلاب فور الإنشاء</span>
             </label>
@@ -190,7 +292,15 @@ const AdminExams: React.FC = () => {
               <div key={ex.id} className="p-4 bg-white rounded-xl border flex items-center justify-between">
                 <div>
                   <div className="font-bold">{ex.title}</div>
-                  <div className="text-sm text-gray-500">المرحلة: {ex.levelId} • أسئلة: {ex.questions?.length ?? 0}</div>
+                  <div className="text-sm text-gray-500 flex flex-wrap items-center gap-2 mt-1">
+                    <span>المرحلة: {ex.levelId} • أسئلة: {ex.questions?.length ?? 0}</span>
+                    {ex.externalLink && <span className="px-2 py-0.5 bg-sky-50 text-sky-700 rounded-md text-xs font-bold">🔗 رابط اختبار</span>}
+                    {ex.attachmentUrl && (
+                      <span className="px-2 py-0.5 bg-teal-50 text-teal-700 rounded-md text-xs font-bold">
+                        {ex.attachmentType === 'image' ? '🖼️ صورة مرفقة' : '📄 ملف PDF'}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <button onClick={async ()=>{ await updateExam(ex.id, { published: !ex.published }); alert('تم التحديث'); }} className="px-3 py-2 bg-sky-50 text-sky-600 rounded-md">{ex.published ? 'إلغاء النشر' : 'نشر'}</button>

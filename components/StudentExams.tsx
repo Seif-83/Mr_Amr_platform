@@ -32,7 +32,12 @@ const StudentExams: React.FC = () => {
               <div>
                 <h3 className="font-bold text-xl">{ex.title}</h3>
                 <p className="text-sm text-gray-500 mt-2">{ex.description}</p>
-                <p className="text-xs text-gray-400 mt-2">أسئلة: {ex.questions?.length ?? 0} • زمن: {ex.timeLimitMinutes ?? 'غير محدد'}</p>
+                <p className="text-xs text-gray-400 mt-2">
+                  أسئلة: {ex.questions?.length ?? 0}
+                  {ex.externalLink ? ' • 🔗 رابط اختبار' : ''}
+                  {ex.attachmentUrl ? (ex.attachmentType === 'image' ? ' • 🖼️ صورة' : ' • 📄 ملف PDF') : ''}
+                  {' • '}زمن: {ex.timeLimitMinutes ?? 'غير محدد'}
+                </p>
               </div>
               <div className="mt-4">
                 <Link to={`/exam/${ex.id}`} className="btn-liquid w-full">ابدأ الاختبار ←</Link>

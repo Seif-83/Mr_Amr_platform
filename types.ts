@@ -62,6 +62,9 @@ export interface Exam {
   description?: string;
   levelId: PrepLevel;
   questions: Question[];
+  externalLink?: string;
+  attachmentUrl?: string;
+  attachmentType?: 'pdf' | 'image';
   timeLimitMinutes?: number | null;
   published?: boolean;
   createdAt?: number;

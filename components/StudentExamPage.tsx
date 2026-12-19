@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useExamStore } from '../useExamStore';
 import { Exam } from '../types';
+import { PdfViewerModal, useFileUrl } from './PdfViewer';
 
 /* ─── Countdown Timer hook ───────────────────────────────────────── */
 function useCountdown(totalSeconds: number | null, onExpire: () => void) {
@@ -50,6 +51,11 @@ const StudentExamPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [score, setScore] = useState<number | null>(null);
   const [autoSubmitted, setAutoSubmitted] = useState(false);
+  const [showPdf, setShowPdf] = useState(false);
+  const { status: imgStatus, src: imgSrc } = useFileUrl(
+    exam?.attachmentUrl,
+    Boolean(exam?.attachmentUrl && exam?.attachmentType === 'image')
+  );
 
   // Initialise answers when exam loads
   useEffect(() => {
@@ -179,6 +185,69 @@ const StudentExamPage: React.FC = () => {
               </div>
             )}
 
+            {/* External Link & Attachment Card */}
+            {(exam.externalLink || exam.attachmentUrl) && (
+              <div className="mb-6 bg-white p-6 rounded-2xl border shadow-lg space-y-4">
+                {exam.externalLink && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-sky-50 border border-sky-200">
+                    <div>
+                      <h3 className="font-bold text-sky-900">🔗 رابط الاختبار الخارجي</h3>
+                      <p className="text-xs text-sky-700 mt-0.5 break-all" dir="ltr">{exam.externalLink}</p>
+                    </div>
+                    <a
+                      href={exam.externalLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold text-sm text-center transition-colors shrink-0"
+                    >
+                      فتح الاختبار ↗
+                    </a>
+                  </div>
+                )}
+
+                {exam.attachmentUrl && exam.attachmentType !== 'image' && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-teal-50 border border-teal-200">
+                    <div>
+                      <h3 className="font-bold text-teal-900">📄 ملف الاختبار (PDF)</h3>
+                      <p className="text-xs text-teal-700 mt-0.5">اضغط لعرض أو تحميل ملف الاختبار</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowPdf(true)}
+                      className="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold text-sm transition-colors shrink-0"
+                    >
+                      عرض / تحميل PDF
+                    </button>
+                  </div>
+                )}
+
+                {exam.attachmentUrl && exam.attachmentType === 'image' && (
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-bold text-slate-800">🖼️ صورة الاختبار</h3>
+                      {imgStatus === 'ready' && imgSrc && (
+                        <a
+                          href={imgSrc}
+                          download={`${exam.title || 'exam'}.jpg`}
+                          className="px-4 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold text-xs transition-colors"
+                        >
+                          ⬇ تحميل الصورة
+                        </a>
+                      )}
+                    </div>
+                    {imgStatus === 'loading' && <div className="py-8 text-center text-slate-500 font-bold">جاري تحميل الصورة...</div>}
+                    {imgStatus === 'error' && <div className="py-4 text-center text-red-500 font-bold">تعذر تحميل الصورة</div>}
+                    {imgStatus === 'ready' && imgSrc && (
+                      <div className="flex justify-center">
+                        <img src={imgSrc} alt={exam.title} className="max-w-full max-h-[75vh] rounded-xl border shadow-sm" />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {(exam.questions || []).length > 0 ? (
             <div className="bg-white p-6 rounded-2xl border shadow-lg space-y-8">
               {(exam.questions || []).map((q, idx) => {
                 const answered = answers[q.id] !== null && answers[q.id] !== undefined && answers[q.id] !== '';
@@ -263,6 +332,16 @@ const StudentExamPage: React.FC = () => {
                 </button>
               </div>
             </div>
+            ) : (
+              <div className="bg-white p-6 rounded-2xl border shadow-lg text-center">
+                <button
+                  onClick={() => navigate(-1)}
+                  className="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold transition-colors"
+                >
+                  ← العودة للاختبارات
+                </button>
+              </div>
+            )}
           </>
         ) : (
           /* ── Result screen ─────────────────────────────────────── */
@@ -308,6 +387,14 @@ const StudentExamPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {showPdf && exam.attachmentUrl && (
+        <PdfViewerModal
+          url={exam.attachmentUrl}
+          title={exam.title}
+          onClose={() => setShowPdf(false)}
+        />
+      )}
     </div>
   );
 };
