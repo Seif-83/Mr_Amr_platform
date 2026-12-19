@@ -15,9 +15,9 @@
   --ink: #0f2744;
   --muted: #5b6b82;
 
-  --glass-blur: 22px;
-  --glass-bg-1: rgba(255, 255, 255, 0.66);
-  --glass-bg-2: rgba(255, 255, 255, 0.28);
+  --glass-blur: 10px;
+  --glass-bg-1: rgba(255, 255, 255, 0.78);
+  --glass-bg-2: rgba(255, 255, 255, 0.52);
   --glass-edge: rgba(255, 255, 255, 0.7);
   --glass-shadow: 0 18px 50px -18px rgba(15, 70, 140, 0.32), 0 2px 8px rgba(15, 70, 140, 0.06);
 
@@ -27,7 +27,7 @@
 
 @media (max-width: 768px) {
   :root {
-    --glass-blur: 14px;
+    --glass-blur: 6px;
   }
 }
 
@@ -400,9 +400,7 @@ body {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.22) 46%, transparent 60%);
-  background-size: 260% 100%;
-  animation: sheen-move 9s ease-in-out infinite;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.16) 46%, transparent 60%);
   pointer-events: none;
 }
 
@@ -419,39 +417,34 @@ body {
 .orb {
   position: absolute;
   border-radius: 50%;
-  will-change: transform;
 }
 .orb-a {
   width: 62vmax;
   height: 62vmax;
   top: -22vmax;
   right: -16vmax;
-  background: radial-gradient(circle at 40% 40%, rgba(56, 189, 248, 0.6), rgba(56, 189, 248, 0) 66%);
-  animation: orb-a 22s ease-in-out infinite;
+  background: radial-gradient(circle at 40% 40%, rgba(56, 189, 248, 0.55), rgba(56, 189, 248, 0) 66%);
 }
 .orb-b {
   width: 56vmax;
   height: 56vmax;
   bottom: -20vmax;
   left: -16vmax;
-  background: radial-gradient(circle at 50% 50%, rgba(45, 212, 191, 0.55), rgba(45, 212, 191, 0) 66%);
-  animation: orb-b 26s ease-in-out infinite;
+  background: radial-gradient(circle at 50% 50%, rgba(45, 212, 191, 0.5), rgba(45, 212, 191, 0) 66%);
 }
 .orb-c {
   width: 44vmax;
   height: 44vmax;
   top: 28%;
   left: 30%;
-  background: radial-gradient(circle at 50% 50%, rgba(129, 140, 248, 0.42), rgba(129, 140, 248, 0) 66%);
-  animation: orb-c 30s ease-in-out infinite;
+  background: radial-gradient(circle at 50% 50%, rgba(129, 140, 248, 0.38), rgba(129, 140, 248, 0) 66%);
 }
 .orb-d {
   width: 28vmax;
   height: 28vmax;
   bottom: 8%;
   right: 8%;
-  background: radial-gradient(circle at 50% 50%, rgba(251, 191, 36, 0.32), rgba(251, 191, 36, 0) 66%);
-  animation: orb-a 28s ease-in-out infinite reverse;
+  background: radial-gradient(circle at 50% 50%, rgba(251, 191, 36, 0.28), rgba(251, 191, 36, 0) 66%);
 }
 .liquid-grid {
   position: absolute;
@@ -619,9 +612,8 @@ video, .aspect-video {
 .legacy-glass .rounded-2xl.bg-white,
 .legacy-glass .rounded-3xl.bg-white,
 .legacy-glass .rounded-xl.bg-white {
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  backdrop-filter: blur(16px) saturate(160%);
-  box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.95), 0 16px 40px -18px rgba(15, 70, 140, 0.3);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.95), 0 16px 40px -18px rgba(15, 70, 140, 0.25);
 }
 .legacy-glass :where(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']), select, textarea) {
   background: rgba(255, 255, 255, 0.6);

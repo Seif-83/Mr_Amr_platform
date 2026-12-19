@@ -4,7 +4,7 @@ import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import PrepLevelCard from './components/PrepLevelCard';
 import ErrorBoundary from './components/ErrorBoundary';
-import { LiquidBackground, Reveal, PageBanner, GlassLoader, useLiquidPointer } from './components/Liquid';
+import { LiquidBackground, Reveal, PageBanner, GlassLoader } from './components/Liquid';
 import { PdfViewerModal, needsFetch, prefetchFile, useFileUrl } from './components/PdfViewer';
 import { useContentStore } from './useContentStore';
 import { useExamStore } from './useExamStore';
@@ -632,7 +632,6 @@ const Footer: React.FC = () => (
 
 const Shell: React.FC = () => {
   const location = useLocation();
-  useLiquidPointer();
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
