@@ -117,9 +117,8 @@ const Navbar: React.FC = () => {
                 href="https://ipn.eg/S/amrmohsenhassanaly/instapay/21x3Xu"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-liquid btn-liquid-green !gap-2 !px-4 !py-2 text-sm"
+                className="btn-liquid btn-liquid-green !px-4 !py-2 text-sm"
               >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2 10m10 0l2-10m0 0h2.4M17 7l-2 10" /></svg>
                 وسيلة دفع
               </a>
               <span className="chip">
@@ -212,7 +211,7 @@ const Navbar: React.FC = () => {
                       onClick={() => setIsMenuOpen(false)}
                       className="btn-liquid btn-liquid-green w-full !py-2.5 text-sm"
                     >
-                      💳 وسيلة الدفع
+                      وسيلة الدفع
                     </a>
                     <button onClick={handleStudentLogout} className="w-full rounded-full bg-white/80 py-2.5 text-sm font-bold text-red-500 shadow-sm transition-all hover:bg-red-50">
                       تسجيل الخروج
