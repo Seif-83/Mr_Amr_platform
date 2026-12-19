@@ -115,8 +115,8 @@ const StudentExamPage: React.FC = () => {
   const handleExternalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!exam) return;
-    if (extScore.trim() === '' && !extScreenshotUrl) {
-      alert('يرجى كتابة درجتك أو رفع صورة النتيجة');
+    if (!extScreenshotUrl) {
+      alert('يرجى إرفاق صورة النتيجة أولاً (إجباري)');
       return;
     }
     const parsedScore = extScore.trim() !== '' ? Number(extScore) : 0;
@@ -344,8 +344,8 @@ const StudentExamPage: React.FC = () => {
                           />
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                          <label className="cursor-pointer px-4 py-2 bg-white hover:bg-gray-100 text-slate-700 font-bold rounded-xl text-xs border border-slate-200 transition-colors">
-                            {extUploading ? '⏳ جاري رفع الصورة...' : extScreenshotUrl ? '✓ تم إرفاق صورة النتيجة' : '📷 إرفاق صورة النتيجة (اختياري)'}
+                          <label className={`cursor-pointer px-4 py-2 font-bold rounded-xl text-xs border transition-colors ${extScreenshotUrl ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'bg-white hover:bg-gray-100 text-slate-700 border-slate-200'}`}>
+                            {extUploading ? '⏳ جاري رفع الصورة...' : extScreenshotUrl ? '✓ تم إرفاق صورة النتيجة' : '📷 إرفاق صورة النتيجة (إجباري) *'}
                             <input
                               type="file"
                               accept="image/*"
