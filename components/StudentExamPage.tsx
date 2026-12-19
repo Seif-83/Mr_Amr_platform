@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useExamStore } from '../useExamStore';
 import { Exam } from '../types';
 import { PdfViewerModal, useFileUrl } from './PdfViewer';
+import { compressImage, saveAsset } from '../assetStore';
 
 /* ─── Countdown Timer hook ───────────────────────────────────────── */
 function useCountdown(totalSeconds: number | null, onExpire: () => void) {
@@ -43,7 +44,7 @@ function formatTime(secs: number): string {
 /* ═══════════════════════════════════════════════════════════════════ */
 const StudentExamPage: React.FC = () => {
   const { examId } = useParams<{ examId: string }>();
-  const { exams, submitResult } = useExamStore();
+  const { exams, submitResult, updateResult } = useExamStore();
   const navigate = useNavigate();
 
   const exam: Exam | undefined = exams.find(e => e.id === examId);
@@ -52,10 +53,110 @@ const StudentExamPage: React.FC = () => {
   const [score, setScore] = useState<number | null>(null);
   const [autoSubmitted, setAutoSubmitted] = useState(false);
   const [showPdf, setShowPdf] = useState(false);
+  const [extResultId, setExtResultId] = useState<string | null>(() =>
+    examId ? sessionStorage.getItem(`exam_ext_${examId}`) : null
+  );
+  const [extScore, setExtScore] = useState('');
+  const [extMaxScore, setExtMaxScore] = useState('');
+  const [extScreenshotUrl, setExtScreenshotUrl] = useState('');
+  const [extUploading, setExtUploading] = useState(false);
+  const [extSubmitting, setExtSubmitting] = useState(false);
+  const [extSubmitted, setExtSubmitted] = useState(false);
   const { status: imgStatus, src: imgSrc } = useFileUrl(
     exam?.attachmentUrl,
     Boolean(exam?.attachmentUrl && exam?.attachmentType === 'image')
   );
+
+  const handleExternalOpen = async () => {
+    if (!exam || extResultId) return;
+    try {
+      const studentPhone = sessionStorage.getItem('student_phone') || null;
+      const studentName = sessionStorage.getItem('student_name') || null;
+      const id = await submitResult({
+        examId: exam.id,
+        studentPhone,
+        studentName,
+        answers: [],
+        score: 0,
+        maxScore: 0,
+        status: 'entered',
+      });
+      setExtResultId(id);
+      sessionStorage.setItem(`exam_ext_${exam.id}`, id);
+    } catch (err) {
+      console.error('Failed to record external exam entry', err);
+    }
+  };
+
+  const handleExternalScreenshot = async (file: File | null) => {
+    if (!file || !file.type.startsWith('image/')) {
+      alert('يرجى اختيار صورة صالحة');
+      return;
+    }
+    setExtUploading(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => resolve(ev.target?.result as string);
+        reader.onerror = () => reject(new Error('تعذر قراءة الصورة'));
+        reader.readAsDataURL(file);
+      });
+      const compressed = await compressImage(dataUrl, 1100, 0.8);
+      const storedUrl = await saveAsset(compressed);
+      setExtScreenshotUrl(storedUrl);
+    } catch (err: any) {
+      console.error(err);
+      alert(err?.message || 'فشل رفع الصورة');
+    } finally {
+      setExtUploading(false);
+    }
+  };
+
+  const handleExternalSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!exam) return;
+    if (extScore.trim() === '' && !extScreenshotUrl) {
+      alert('يرجى كتابة درجتك أو رفع صورة النتيجة');
+      return;
+    }
+    const parsedScore = extScore.trim() !== '' ? Number(extScore) : 0;
+    const parsedMax = extMaxScore.trim() !== '' ? Number(extMaxScore) : 0;
+    if (Number.isNaN(parsedScore) || Number.isNaN(parsedMax)) {
+      alert('يرجى إدخال أرقام صحيحة للدرجة');
+      return;
+    }
+    setExtSubmitting(true);
+    try {
+      const studentPhone = sessionStorage.getItem('student_phone') || null;
+      const studentName = sessionStorage.getItem('student_name') || null;
+      const payload = {
+        score: parsedScore,
+        maxScore: parsedMax,
+        status: 'submitted' as const,
+        submittedAt: Date.now(),
+        ...(extScreenshotUrl ? { screenshotUrl: extScreenshotUrl } : {}),
+      };
+      if (extResultId) {
+        await updateResult(extResultId, payload);
+      } else {
+        const id = await submitResult({
+          examId: exam.id,
+          studentPhone,
+          studentName,
+          answers: [],
+          ...payload,
+        });
+        setExtResultId(id);
+        sessionStorage.setItem(`exam_ext_${exam.id}`, id);
+      }
+      setExtSubmitted(true);
+    } catch (err) {
+      console.error(err);
+      alert('فشل إرسال النتيجة');
+    } finally {
+      setExtSubmitting(false);
+    }
+  };
 
   // Initialise answers when exam loads
   useEffect(() => {
@@ -198,10 +299,74 @@ const StudentExamPage: React.FC = () => {
                       href={exam.externalLink}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={handleExternalOpen}
                       className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold text-sm text-center transition-colors shrink-0"
                     >
                       فتح الاختبار ↗
                     </a>
+                  </div>
+                )}
+
+                {exam.externalLink && (
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                    {extSubmitted ? (
+                      <div className="text-center py-2 text-emerald-700 font-bold">
+                        ✓ تم تسجيل نتيجتك وإرسالها للمعلم بنجاح!
+                      </div>
+                    ) : (
+                      <form onSubmit={handleExternalSubmit} className="space-y-3">
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                          <h4 className="font-bold text-slate-800 text-sm">📝 تسليم نتيجة الاختبار الخارجي للمعلم</h4>
+                          {extResultId && (
+                            <span className="text-xs font-bold text-sky-700 bg-sky-100 px-2.5 py-1 rounded-full">
+                              ✓ تم تسجيل دخولك للاختبار
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <input
+                            type="number"
+                            min={0}
+                            step="any"
+                            placeholder="درجتك (مثلاً: 18)"
+                            value={extScore}
+                            onChange={e => setExtScore(e.target.value)}
+                            className="p-2.5 rounded-xl border bg-white text-sm"
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            step="any"
+                            placeholder="الدرجة النهائية (مثلاً: 20 - اختياري)"
+                            value={extMaxScore}
+                            onChange={e => setExtMaxScore(e.target.value)}
+                            className="p-2.5 rounded-xl border bg-white text-sm"
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <label className="cursor-pointer px-4 py-2 bg-white hover:bg-gray-100 text-slate-700 font-bold rounded-xl text-xs border border-slate-200 transition-colors">
+                            {extUploading ? '⏳ جاري رفع الصورة...' : extScreenshotUrl ? '✓ تم إرفاق صورة النتيجة' : '📷 إرفاق صورة النتيجة (اختياري)'}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              disabled={extUploading}
+                              onChange={e => {
+                                handleExternalScreenshot(e.target.files?.[0] || null);
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                          <button
+                            type="submit"
+                            disabled={extSubmitting || extUploading}
+                            className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-60"
+                          >
+                            {extSubmitting ? 'جاري الإرسال...' : '✅ إرسال النتيجة'}
+                          </button>
+                        </div>
+                      </form>
+                    )}
                   </div>
                 )}
 

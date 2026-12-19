@@ -75,6 +75,14 @@ export function useExamStore() {
     return id;
   }, []);
 
+  const updateResult = useCallback(async (resultId: string, data: Partial<ExamResult>) => {
+    const resRef = child(ref(db), `${EXAM_RESULTS_PATH}/${resultId}`);
+    const snapshot = await get(resRef);
+    if (!snapshot.exists()) throw new Error('Result not found');
+    const existing = snapshot.val();
+    await set(resRef, { ...existing, ...data });
+  }, []);
+
   const getResultsForExam = useCallback(async (examId: string) => {
     const resRef = ref(db, EXAM_RESULTS_PATH);
     const snapshot = await get(resRef);
@@ -92,6 +100,7 @@ export function useExamStore() {
     deleteExam,
     listExams,
     submitResult,
+    updateResult,
     getResultsForExam,
   };
 }

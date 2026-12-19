@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useExamStore } from '../useExamStore';
 import { ExamResult } from '../types';
+import { useFileUrl } from './PdfViewer';
 
 const AdminExamResults: React.FC = () => {
   const navigate = useNavigate();
@@ -10,6 +11,8 @@ const AdminExamResults: React.FC = () => {
   const [results, setResults] = useState<ExamResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [previewScreenshot, setPreviewScreenshot] = useState<string | null>(null);
+  const { status: shotStatus, src: shotSrc } = useFileUrl(previewScreenshot ?? undefined, Boolean(previewScreenshot));
 
   useEffect(() => { if (selected) load(selected); }, [selected]);
 
@@ -26,8 +29,15 @@ const AdminExamResults: React.FC = () => {
 
   const exportCSV = () => {
     if (!results || results.length === 0) return alert('لا توجد نتائج للتصدير');
-    const rows = [['studentName', 'studentPhone', 'score', 'maxScore', 'submittedAt']];
-    results.forEach(r => rows.push([r.studentName || '', r.studentPhone || '', String(r.score), String(r.maxScore), new Date(r.submittedAt).toLocaleString()]));
+    const rows = [['studentName', 'studentPhone', 'status', 'score', 'maxScore', 'submittedAt']];
+    results.forEach(r => rows.push([
+      r.studentName || '',
+      r.studentPhone || '',
+      r.status === 'entered' ? 'فتح الرابط فقط' : 'تم التسليم',
+      String(r.score),
+      String(r.maxScore),
+      new Date(r.submittedAt).toLocaleString()
+    ]));
     const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -193,7 +203,22 @@ const AdminExamResults: React.FC = () => {
                             <td className="px-4 py-3 font-medium text-gray-800">{r.studentName || '—'}</td>
                             <td className="px-4 py-3 text-gray-600" dir="ltr">{r.studentPhone || '—'}</td>
                             <td className="px-4 py-3">
-                              <span className="font-bold text-sky-700 bg-sky-50 px-2 py-1 rounded-lg">{r.score}</span>
+                              {r.status === 'entered' ? (
+                                <span className="font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg text-xs">👁️ فتح الرابط فقط</span>
+                              ) : (
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-bold text-sky-700 bg-sky-50 px-2 py-1 rounded-lg">{r.score}</span>
+                                  {r.screenshotUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setPreviewScreenshot(r.screenshotUrl!)}
+                                      className="text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 px-2 py-1 rounded-lg transition-colors"
+                                    >
+                                      🖼️ صورة
+                                    </button>
+                                  )}
+                                </div>
+                              )}
                             </td>
                             <td className="px-4 py-3 text-gray-600">{r.maxScore}</td>
                             <td className="px-4 py-3 text-gray-500 text-xs">{new Date(r.submittedAt).toLocaleString('ar-EG')}</td>
@@ -209,9 +234,26 @@ const AdminExamResults: React.FC = () => {
                       <div key={r.id} className={`rounded-2xl border p-4 ${idx % 2 === 0 ? 'bg-white border-gray-100' : 'bg-sky-50/60 border-sky-100'}`}>
                         <div className="flex items-center justify-between mb-3">
                           <span className="text-xs text-gray-400 font-medium">#{idx + 1}</span>
-                          <span className="bg-sky-100 text-sky-700 font-extrabold text-lg px-3 py-1 rounded-xl">
-                            {r.score} / {r.maxScore}
-                          </span>
+                          {r.status === 'entered' ? (
+                            <span className="bg-amber-100 text-amber-700 font-bold text-xs px-3 py-1 rounded-xl">
+                              👁️ فتح الرابط فقط
+                            </span>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              {r.screenshotUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewScreenshot(r.screenshotUrl!)}
+                                  className="bg-teal-100 text-teal-700 font-bold text-xs px-2.5 py-1 rounded-xl"
+                                >
+                                  🖼️ الصورة
+                                </button>
+                              )}
+                              <span className="bg-sky-100 text-sky-700 font-extrabold text-lg px-3 py-1 rounded-xl">
+                                {r.score} / {r.maxScore}
+                              </span>
+                            </div>
+                          )}
                         </div>
                         <div className="space-y-1.5">
                           <div className="flex items-center gap-2">
@@ -236,6 +278,24 @@ const AdminExamResults: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {previewScreenshot && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setPreviewScreenshot(null)}>
+          <div className="bg-white rounded-3xl p-6 max-w-2xl w-full shadow-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-lg text-gray-800">🖼️ صورة نتيجة الطالب</h3>
+              <button onClick={() => setPreviewScreenshot(null)} className="text-gray-400 hover:text-gray-600 text-xl font-bold">✕</button>
+            </div>
+            {shotStatus === 'loading' && <div className="py-12 text-center text-gray-500 font-bold">جاري تحميل الصورة...</div>}
+            {shotStatus === 'error' && <div className="py-8 text-center text-red-500 font-bold">تعذر تحميل الصورة</div>}
+            {shotStatus === 'ready' && shotSrc && (
+              <div className="flex justify-center">
+                <img src={shotSrc} alt="نتيجة الطالب" className="max-w-full max-h-[70vh] rounded-xl border" />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

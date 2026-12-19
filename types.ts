@@ -79,6 +79,8 @@ export interface ExamResult {
   score: number;
   maxScore: number;
   submittedAt: number;
+  status?: 'entered' | 'submitted';
+  screenshotUrl?: string;
 }
 
 export interface SiteSettings {
