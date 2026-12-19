@@ -7,6 +7,7 @@ const StudentManagement: React.FC = () => {
     const navigate = useNavigate();
     const { students, isLoading, removeStudent } = useStudentStore({ autoListen: true });
     const [searchQuery, setSearchQuery] = useState('');
+    const [levelFilter, setLevelFilter] = useState<'all' | '1st-prep' | '2nd-prep' | '3rd-prep'>('all');
     const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
     const [successMsg, setSuccessMsg] = useState('');
 
@@ -28,9 +29,19 @@ const StudentManagement: React.FC = () => {
         showSuccess('تم حذف الطالب بنجاح ✓');
     };
 
-    const filteredStudents = students.filter(s =>
-        s.name.includes(searchQuery) || s.phone.includes(searchQuery)
-    );
+    const filteredStudents = students.filter(s => {
+        const matchesLevel = levelFilter === 'all' || s.level === levelFilter;
+        const q = searchQuery.trim();
+        const matchesSearch = !q || s.name.includes(q) || s.phone.includes(q);
+        return matchesLevel && matchesSearch;
+    });
+
+    const levelTabs: { id: 'all' | '1st-prep' | '2nd-prep' | '3rd-prep'; label: string; count: number }[] = [
+        { id: 'all', label: 'الكل', count: students.length },
+        { id: '1st-prep', label: 'الصف الأول الإعدادي', count: students.filter(s => s.level === '1st-prep').length },
+        { id: '2nd-prep', label: 'الصف الثاني الإعدادي', count: students.filter(s => s.level === '2nd-prep').length },
+        { id: '3rd-prep', label: 'الصف الثالث الإعدادي', count: students.filter(s => s.level === '3rd-prep').length },
+    ];
 
     const formatDate = (dateStr: string) => {
         try {
@@ -72,22 +83,47 @@ const StudentManagement: React.FC = () => {
                     </div>
                 )}
 
-                {/* Stats + Search */}
-                <div className="bg-glass rounded-2xl shadow-lg p-6 mb-8 border border-white/50 flex flex-col md:flex-row items-center justify-between gap-4">
-                    <div className="flex items-center gap-6">
-                        <div className="bg-sky-50 p-4 rounded-2xl">
-                            <div className="text-3xl font-extrabold text-sky-600">{students.length}</div>
-                            <div className="text-sm text-gray-500 font-medium">طالب مسجل</div>
+                {/* Stats + Search + Level Tabs */}
+                <div className="bg-glass rounded-2xl shadow-lg p-6 mb-8 border border-white/50 space-y-5">
+                    <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div className="flex items-center gap-6">
+                            <div className="bg-sky-50 p-4 rounded-2xl">
+                                <div className="text-3xl font-extrabold text-sky-600">{filteredStudents.length}</div>
+                                <div className="text-sm text-gray-500 font-medium">
+                                    {levelFilter === 'all' && !searchQuery.trim() ? 'طالب مسجل' : 'طالب في التصفية'}
+                                </div>
+                            </div>
+                        </div>
+                        <div className="flex-1 max-w-md w-full">
+                            <input
+                                type="text"
+                                value={searchQuery}
+                                onChange={e => setSearchQuery(e.target.value)}
+                                placeholder="🔍 بحث بالاسم أو رقم الهاتف..."
+                                className="w-full p-4 bg-white border border-gray-200 rounded-xl focus:ring-4 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all text-right"
+                            />
                         </div>
                     </div>
-                    <div className="flex-1 max-w-md w-full">
-                        <input
-                            type="text"
-                            value={searchQuery}
-                            onChange={e => setSearchQuery(e.target.value)}
-                            placeholder="🔍 بحث بالاسم أو رقم الهاتف..."
-                            className="w-full p-4 bg-white border border-gray-200 rounded-xl focus:ring-4 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all text-right"
-                        />
+
+                    <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-100">
+                        {levelTabs.map(tab => (
+                            <button
+                                key={tab.id}
+                                onClick={() => setLevelFilter(tab.id)}
+                                className={`px-4 py-2 rounded-xl font-bold text-sm transition-all flex items-center gap-2 ${
+                                    levelFilter === tab.id
+                                        ? 'bg-sky-600 text-white shadow-md shadow-sky-500/20'
+                                        : 'bg-white/80 text-gray-600 hover:bg-sky-50 border border-gray-200'
+                                }`}
+                            >
+                                <span>{tab.label}</span>
+                                <span className={`px-2 py-0.5 rounded-full text-xs ${
+                                    levelFilter === tab.id ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'
+                                }`}>
+                                    {tab.count}
+                                </span>
+                            </button>
+                        ))}
                     </div>
                 </div>
 
