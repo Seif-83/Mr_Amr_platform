@@ -5,6 +5,7 @@ import { useContentStore } from '../useContentStore';
 import { useExamStore } from '../useExamStore';
 import { PrepLevel, Lesson } from '../types';
 import { isUploadedFile } from '../assetStore';
+import { DEFAULT_SITE_SETTINGS } from '../constants';
 
 // Converts any YouTube URL format to embed format
 function convertToEmbedUrl(url: string): string {
@@ -446,6 +447,15 @@ const AdminDashboard: React.FC = () => {
                                 >
                                     تغيير الصورة
                                 </label>
+                                <button
+                                    type="button"
+                                    onClick={() => updateSiteSettings({ heroImage: DEFAULT_SITE_SETTINGS.heroImage })
+                                        .then(() => showSuccess('تمت استعادة صورة easy math.jpeg ✓'))
+                                        .catch(showError)}
+                                    className="mt-2 block w-full text-center py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-sm font-bold transition-colors"
+                                >
+                                    استعادة الصورة الافتراضية
+                                </button>
                             </div>
 
                             {/* Prep Levels Images */}
