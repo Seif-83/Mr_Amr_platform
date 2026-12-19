@@ -50,7 +50,7 @@ const StudentManagement: React.FC = () => {
     return (
         <div className="min-h-screen pb-20 relative z-10">
             {/* Header */}
-            <div className="science-gradient pt-28 pb-20 text-white text-center px-4">
+            <div className="page-banner pt-16 pb-28 text-white text-center px-4">
                 <h1 className="text-4xl md:text-5xl font-extrabold mb-3">إدارة الطلاب</h1>
                 <p className="text-sky-100 text-xl">عرض وإدارة الطلاب المسجلين في المنصة</p>
                 <div className="mt-6 flex justify-center gap-4">

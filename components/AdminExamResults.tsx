@@ -51,7 +51,7 @@ const AdminExamResults: React.FC = () => {
   return (
     <div className="min-h-screen pb-20 relative z-10">
       {/* Header */}
-      <div className="science-gradient pt-28 pb-20 text-white text-center px-4">
+      <div className="page-banner pt-16 pb-28 text-white text-center px-4">
         <h1 className="text-3xl md:text-5xl font-extrabold mb-3">نتائج الاختبارات</h1>
         <p className="text-sky-100 text-lg md:text-xl">عرض وتصدير نتائج الطلبة</p>
         <button onClick={() => navigate(-1)} className="mt-6 inline-block bg-white/10 hover:bg-white/20 px-6 py-2 rounded-full transition-all text-sm md:text-base">

@@ -2,7 +2,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useContentStore } from '../useContentStore';
+import { useExamStore } from '../useExamStore';
 import { PrepLevel, Lesson } from '../types';
+import { isUploadedFile } from '../assetStore';
 
 // Converts any YouTube URL format to embed format
 function convertToEmbedUrl(url: string): string {
@@ -34,8 +36,11 @@ const AdminDashboard: React.FC = () => {
         updateLesson,
         resetToDefaults,
         updateLevelImage,
-        updateSiteSettings
+        updateSiteSettings,
+        optimizeContent,
+        heavyBytes
     } = useContentStore();
+    const { exams } = useExamStore();
     const [activeTab, setActiveTab] = useState<PrepLevel>('1st-prep');
     const [addMode, setAddMode] = useState<'video' | 'pdf' | null>(null);
     const [deleteConfirm, setDeleteConfirm] = useState<{ levelId: string; lessonId: string } | null>(null);
@@ -77,9 +82,35 @@ const AdminDashboard: React.FC = () => {
 
     const activeLevel = levels.find(l => l.id === activeTab);
 
-    const handleAddLesson = (e: React.FormEvent) => {
+    const [saving, setSaving] = useState(false);
+    const [errorMsg, setErrorMsg] = useState('');
+    const [optimizeMsg, setOptimizeMsg] = useState('');
+    const [optimizing, setOptimizing] = useState(false);
+
+    const showError = (err: any) => {
+        console.error(err);
+        setErrorMsg(err?.message || 'حدث خطأ أثناء الحفظ');
+        setTimeout(() => setErrorMsg(''), 7000);
+    };
+
+    const handleOptimize = async () => {
+        setOptimizing(true);
+        setOptimizeMsg('جاري البدء...');
+        try {
+            const r = await optimizeContent(setOptimizeMsg);
+            setOptimizeMsg('');
+            showSuccess(`تم التحسين ✓ (${r.files} ملف، ${r.images} صورة) — المنصة الآن أسرع بكثير`);
+        } catch (err) {
+            setOptimizeMsg('');
+            showError(err);
+        } finally {
+            setOptimizing(false);
+        }
+    };
+
+    const handleAddLesson = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!newTitle.trim()) return;
+        if (!newTitle.trim() || saving) return;
 
         const lessonId = `${activeTab.charAt(0)}-${Date.now()}`;
         const formattedVideos = addMode === 'video' ? newVideos.map(v => ({
@@ -108,7 +139,15 @@ const AdminDashboard: React.FC = () => {
         if (formattedPdfs.length > 0) lessonData.pdfFiles = formattedPdfs;
         if (newCover) lessonData.coverImage = newCover;
 
-        addLesson(activeTab, lessonData);
+        setSaving(true);
+        try {
+            await addLesson(activeTab, lessonData);
+        } catch (err) {
+            setSaving(false);
+            showError(err);
+            return;
+        }
+        setSaving(false);
 
         // Reset form
         setNewTitle('');
@@ -145,7 +184,7 @@ const AdminDashboard: React.FC = () => {
             if (lesson.videos && lesson.videos.length > 0) {
                 setNewVideos(lesson.videos.map(v => ({
                     ...v,
-                    source: (v.videoUrl.startsWith('data:') || v.videoUrl.startsWith('blob:')) ? 'upload' : 'link'
+                    source: isUploadedFile(v.videoUrl) ? 'upload' : 'link'
                 } as any)));
             } else if (lesson.videoUrl) {
                 setNewVideos([{
@@ -153,7 +192,7 @@ const AdminDashboard: React.FC = () => {
                     title: 'الفيديو الأساسي',
                     videoUrl: lesson.videoUrl,
                     description: '',
-                    source: (lesson.videoUrl.startsWith('data:') || lesson.videoUrl.startsWith('blob:')) ? 'upload' : 'link'
+                    source: isUploadedFile(lesson.videoUrl) ? 'upload' : 'link'
                 }]);
             } else {
                 setNewVideos([]);
@@ -162,27 +201,27 @@ const AdminDashboard: React.FC = () => {
             if (lesson.pdfFiles && lesson.pdfFiles.length > 0) {
                 setNewPdfs(lesson.pdfFiles.map(p => ({
                     ...p,
-                    source: p.pdfUrl.startsWith('data:application/pdf') ? 'upload' : 'link'
+                    source: isUploadedFile(p.pdfUrl) ? 'upload' : 'link'
                 })));
             } else if (lesson.pdfUrl) {
                 setNewPdfs([{
                     id: `legacy-pdf-${Date.now()}`,
                     title: 'المذكرة الأساسية',
                     pdfUrl: lesson.pdfUrl,
-                    source: lesson.pdfUrl.startsWith('data:application/pdf') ? 'upload' : 'link'
+                    source: isUploadedFile(lesson.pdfUrl) ? 'upload' : 'link'
                 }]);
             } else {
                 setNewPdfs([]);
             }
 
-            setNewPdfSource(lesson.pdfUrl?.startsWith('data:application/pdf') ? 'upload' : 'link');
+            setNewPdfSource(isUploadedFile(lesson.pdfUrl) ? 'upload' : 'link');
             setEditingLesson({ levelId, lessonId });
         }
     };
 
-    const handleEditLesson = (e: React.FormEvent) => {
+    const handleEditLesson = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!editingLesson || !newTitle.trim()) return;
+        if (!editingLesson || !newTitle.trim() || saving) return;
 
         const formattedVideos = newVideos.map(v => ({
             id: v.id,
@@ -209,7 +248,15 @@ const AdminDashboard: React.FC = () => {
 
         if (newCover) updateData.coverImage = newCover;
 
-        updateLesson(editingLesson.levelId, editingLesson.lessonId, updateData);
+        setSaving(true);
+        try {
+            await updateLesson(editingLesson.levelId, editingLesson.lessonId, updateData);
+        } catch (err) {
+            setSaving(false);
+            showError(err);
+            return;
+        }
+        setSaving(false);
 
         // Reset state
         setEditingLesson(null);
@@ -300,8 +347,9 @@ const AdminDashboard: React.FC = () => {
         const reader = new FileReader();
         reader.onload = (e) => {
             if (e.target?.result) {
-                updateLevelImage(levelId, e.target.result as string);
-                showSuccess(`تم تحديث صورة ${levels.find(l => l.id === levelId)?.titleAr} ✓`);
+                updateLevelImage(levelId, e.target.result as string)
+                    .then(() => showSuccess(`تم تحديث صورة ${levels.find(l => l.id === levelId)?.titleAr} ✓`))
+                    .catch(showError);
             }
         };
         reader.readAsDataURL(file);
@@ -312,8 +360,9 @@ const AdminDashboard: React.FC = () => {
         const reader = new FileReader();
         reader.onload = (e) => {
             if (e.target?.result) {
-                updateSiteSettings({ heroImage: e.target.result as string });
-                showSuccess('تم تحديث صورة الصفحة الرئيسية ✓');
+                updateSiteSettings({ heroImage: e.target.result as string })
+                    .then(() => showSuccess('تم تحديث صورة الصفحة الرئيسية ✓'))
+                    .catch(showError);
             }
         };
         reader.readAsDataURL(file);
@@ -322,7 +371,7 @@ const AdminDashboard: React.FC = () => {
     return (
         <div className="min-h-screen pb-20 relative z-10">
             {/* Header */}
-            <div className="science-gradient pt-20 md:pt-28 pb-16 md:pb-20 text-white text-center px-4">
+            <div className="page-banner pt-12 md:pt-16 pb-24 md:pb-28 text-white text-center px-4">
                 <h1 className="text-3xl md:text-5xl font-extrabold mb-2 md:mb-3">لوحة تحكم المعلم</h1>
                 <p className="text-sky-100 text-base md:text-xl">إدارة الفيديوهات والمذكرات لكل مرحلة دراسية</p>
                 <div className="mt-6 hidden md:flex flex-wrap justify-center gap-2 md:gap-4">
@@ -426,6 +475,32 @@ const AdminDashboard: React.FC = () => {
                 {successMsg && (
                     <div className="mb-6 bg-green-50 border border-green-200 text-green-700 px-6 py-4 rounded-2xl text-center font-bold text-lg animate-fade-in">
                         {successMsg}
+                    </div>
+                )}
+                {errorMsg && (
+                    <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-6 py-4 rounded-2xl text-center font-bold animate-shake">
+                        ⚠️ {errorMsg}
+                    </div>
+                )}
+                {saving && (
+                    <div className="mb-6 glass rounded-2xl px-6 py-4 text-center font-bold text-sky-700 animate-fade-in">
+                        ⏳ جاري رفع الملفات وحفظ الدرس... لا تغلق الصفحة
+                    </div>
+                )}
+                {(heavyBytes > 300000 || optimizing) && (
+                    <div className="mb-8 glass rounded-[2rem] p-6 flex flex-col md:flex-row items-center gap-5 border-amber-200">
+                        <div className="icon-tile w-16 h-16 text-3xl flex-shrink-0" style={{ ['--tile-a' as any]: '#f59e0b', ['--tile-b' as any]: '#fbbf24', ['--tile-shadow' as any]: 'rgba(245,158,11,.6)' }}>⚡</div>
+                        <div className="flex-1 text-center md:text-right">
+                            <h3 className="text-lg font-black text-slate-800">تحسين سرعة المنصة</h3>
+                            <p className="text-sm text-slate-600 mt-1 leading-relaxed">
+                                يوجد حوالي <b>{(heavyBytes / 1048576).toFixed(1)} ميجابايت</b> من الملفات والصور محفوظة بالطريقة القديمة، وهذا يجعل المنصة تتحمل ببطء عند الطلاب.
+                                اضغط الزر لنقلها لمكان مستقل (لن يُحذف أي شيء، وتستغرق العملية دقيقة).
+                            </p>
+                            {optimizeMsg && <p className="text-sm font-bold text-sky-700 mt-2">⏳ {optimizeMsg}</p>}
+                        </div>
+                        <button onClick={handleOptimize} disabled={optimizing} className="btn-liquid btn-liquid-gold flex-shrink-0">
+                            {optimizing ? 'جاري التحسين...' : '⚡ تحسين الآن'}
+                        </button>
                     </div>
                 )}
 
@@ -559,6 +634,11 @@ const AdminDashboard: React.FC = () => {
                                                                 onChange={e => {
                                                                     const file = e.target.files?.[0];
                                                                     if (!file) return;
+                                                                    if (file.size > 7 * 1024 * 1024) {
+                                                                        alert('حجم الملف كبير (الحد الأقصى 7 ميجابايت). قلّل حجمه أو استخدم رابطاً.');
+                                                                        e.target.value = '';
+                                                                        return;
+                                                                    }
                                                                     const reader = new FileReader();
                                                                     reader.onload = ev => setNewVideos(newVideos.map((v, i) => i === idx ? { ...v, videoUrl: ev.target?.result as string } : v));
                                                                     reader.readAsDataURL(file);
@@ -627,6 +707,11 @@ const AdminDashboard: React.FC = () => {
                                                                     onChange={e => {
                                                                         const file = e.target.files?.[0];
                                                                         if (!file) return;
+                                                                        if (file.size > 7 * 1024 * 1024) {
+                                                                            alert('حجم الملف كبير (الحد الأقصى 7 ميجابايت). قلّل حجمه أو استخدم رابطاً.');
+                                                                            e.target.value = '';
+                                                                            return;
+                                                                        }
                                                                         const reader = new FileReader();
                                                                         reader.onload = ev => setNewPdfs(newPdfs.map((p, i) => i === idx ? { ...p, pdfUrl: ev.target?.result as string } : p));
                                                                         reader.readAsDataURL(file);
@@ -721,6 +806,44 @@ const AdminDashboard: React.FC = () => {
                                     <div className="space-y-4">
                                         {activeLevel.lessons.filter(l => (l.pdfFiles?.length ?? 0) > 0 || (l.pdfUrl && l.pdfUrl.trim() !== '')).map((lesson, idx) => (
                                             <LessonRow key={`pdf-${lesson.id}`} lesson={lesson} index={idx} onEdit={() => openEditLesson(activeTab, lesson.id)} onCodes={() => openCodesForLesson(lesson.id)} onDelete={() => setDeleteConfirm({ levelId: activeTab, lessonId: lesson.id })} />
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Exams Section */}
+                            <div>
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
+                                    <h3 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                                        <span className="text-2xl">📝</span> الاختبارات
+                                    </h3>
+                                    <Link
+                                        to={`/admin/exams?level=${activeTab}`}
+                                        className="px-5 py-3 rounded-xl bg-violet-600 text-white text-sm font-bold text-center hover:bg-violet-700 transition-all"
+                                    >
+                                        + إضافة اختبار
+                                    </Link>
+                                </div>
+                                {exams.filter(exam => exam.levelId === activeTab).length === 0 ? (
+                                    <div className="text-center py-10 bg-gray-50 rounded-2xl border border-dashed border-gray-200 text-gray-400">
+                                        <p>لا توجد اختبارات لهذه المرحلة حالياً</p>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-3">
+                                        {exams.filter(exam => exam.levelId === activeTab).map(exam => (
+                                            <Link
+                                                key={exam.id}
+                                                to={`/admin/exams?level=${exam.levelId}`}
+                                                className="flex items-center justify-between gap-4 rounded-2xl border border-gray-100 bg-white p-5 transition-all hover:shadow-md"
+                                            >
+                                                <div className="min-w-0">
+                                                    <p className="font-bold text-gray-900 truncate">{exam.title}</p>
+                                                    <p className="text-sm text-gray-500">{exam.questions?.length ?? 0} أسئلة</p>
+                                                </div>
+                                                <span className={`rounded-full px-3 py-1 text-xs font-bold ${exam.published ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+                                                    {exam.published ? 'منشور' : 'مسودة'}
+                                                </span>
+                                            </Link>
                                         ))}
                                     </div>
                                 )}
@@ -845,6 +968,11 @@ const AdminDashboard: React.FC = () => {
                                                         onChange={e => {
                                                             const file = e.target.files?.[0];
                                                             if (!file) return;
+                                                            if (file.size > 7 * 1024 * 1024) {
+                                                                alert('حجم الملف كبير (الحد الأقصى 7 ميجابايت). قلّل حجمه أو استخدم رابطاً.');
+                                                                e.target.value = '';
+                                                                return;
+                                                            }
                                                             const reader = new FileReader();
                                                             reader.onload = ev => setNewVideos(newVideos.map((v, i) => i === idx ? { ...v, videoUrl: ev.target?.result as string } : v));
                                                             reader.readAsDataURL(file);
@@ -913,6 +1041,11 @@ const AdminDashboard: React.FC = () => {
                                                         onChange={e => {
                                                             const file = e.target.files?.[0];
                                                             if (!file) return;
+                                                            if (file.size > 7 * 1024 * 1024) {
+                                                                alert('حجم الملف كبير (الحد الأقصى 7 ميجابايت). قلّل حجمه أو استخدم رابطاً.');
+                                                                e.target.value = '';
+                                                                return;
+                                                            }
                                                             const reader = new FileReader();
                                                             reader.onload = ev => setNewPdfs(newPdfs.map((p, i) => i === idx ? { ...p, pdfUrl: ev.target?.result as string } : p));
                                                             reader.readAsDataURL(file);

@@ -140,7 +140,7 @@ const StudentExamPage: React.FC = () => {
   return (
     <div className="min-h-screen pb-24 relative z-10">
       {/* ── Header ───────────────────────────────────────────────── */}
-      <div className="science-gradient pt-28 pb-24 text-white text-center px-4">
+      <div className="page-banner pt-16 pb-28 text-white text-center px-4">
         <h1 className="text-3xl md:text-5xl font-extrabold mb-3">{exam.title}</h1>
         {exam.description && <p className="text-sky-100 text-lg">{exam.description}</p>}
 

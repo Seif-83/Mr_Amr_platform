@@ -16,6 +16,11 @@ const LoginSelection: React.FC = () => {
     const handlePasswordSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         if (password === ADMIN_PASSWORD) {
+            sessionStorage.removeItem('student_logged_in');
+            sessionStorage.removeItem('student_name');
+            sessionStorage.removeItem('student_phone');
+            sessionStorage.removeItem('student_id');
+            sessionStorage.removeItem('student_level');
             sessionStorage.setItem('admin_authenticated', 'true');
             navigate('/admin');
         } else {
@@ -24,21 +29,22 @@ const LoginSelection: React.FC = () => {
     };
 
     const handleStudentLogin = () => {
+        sessionStorage.removeItem('admin_authenticated');
         navigate('/student-login');
     };
 
     if (showPasswordInput) {
         return (
-            <div className="min-h-screen flex items-center justify-center relative z-10 px-4 py-12">
-                <div className="max-w-md w-full bg-white/70 backdrop-blur-md rounded-[2.5rem] p-10 border border-white/50 shadow-2xl text-center">
-                    <div className="w-24 h-24 bg-gradient-to-br from-sky-500 to-sky-600 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-lg shadow-sky-500/30">
+            <div className="min-h-[85vh] flex items-center justify-center relative z-10 px-4 py-12">
+                <div className="glass glass-strong animate-pop-in max-w-md w-full rounded-[2.5rem] p-10 text-center">
+                    <div className="icon-tile w-24 h-24 mx-auto mb-8 animate-science-float">
                         <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                         </svg>
                     </div>
 
-                    <h2 className="text-3xl font-bold text-gray-900 mb-2">تأكيد الهوية</h2>
-                    <p className="text-gray-500 mb-8">يرجى إدخال كلمة مرور المعلم للمتابعة</p>
+                    <h2 className="text-3xl font-black text-slate-800 mb-2">تأكيد الهوية</h2>
+                    <p className="text-slate-500 mb-8">يرجى إدخال كلمة مرور المعلم للمتابعة</p>
 
                     <form onSubmit={handlePasswordSubmit} className="space-y-6">
                         <input
@@ -46,22 +52,22 @@ const LoginSelection: React.FC = () => {
                             value={password}
                             onChange={(e) => { setPassword(e.target.value); setError(''); }}
                             placeholder="كلمة المرور"
-                            className="w-full p-5 bg-white border border-gray-200 rounded-2xl text-center text-xl font-bold focus:ring-4 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all shadow-sm"
+                            className="input-glass text-center text-xl font-bold !p-5"
                             autoFocus
                         />
-                        {error && <p className="text-red-500 font-bold">{error}</p>}
+                        {error && <p className="text-red-500 font-bold animate-shake">{error}</p>}
 
                         <div className="flex flex-col gap-4">
                             <button
                                 type="submit"
-                                className="w-full py-4 bg-sky-600 text-white rounded-2xl font-bold text-xl hover:bg-sky-700 transition-all transform active:scale-95 shadow-lg shadow-sky-500/20"
+                                className="btn-liquid w-full !py-4 text-xl"
                             >
                                 دخول
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setShowPasswordInput(false)}
-                                className="w-full py-2 text-gray-400 hover:text-gray-600 font-medium transition-colors"
+                                className="w-full py-2 text-slate-400 hover:text-slate-600 font-medium transition-colors"
                             >
                                 رجوع
                             </button>
@@ -73,30 +79,30 @@ const LoginSelection: React.FC = () => {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center relative z-10 px-4 py-12">
+        <div className="min-h-[85vh] flex items-center justify-center relative z-10 px-4 py-12">
             <div className="max-w-4xl w-full">
-                <div className="text-center mb-12">
-                    <h2 className="text-4xl font-extrabold text-gray-900 mb-4">تسجيل الدخول</h2>
-                    <p className="text-xl text-gray-600">من فضلك اختر نوع الحساب للمتابعة</p>
+                <div className="text-center mb-12 animate-page-in">
+                    <h2 className="text-4xl md:text-5xl font-black text-slate-800 mb-4">تسجيل الدخول</h2>
+                    <p className="text-xl text-slate-500">من فضلك اختر نوع الحساب للمتابعة</p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-12">
                     {/* Teacher Card */}
                     <button
                         onClick={handleTeacherClick}
-                        className="group relative bg-white/70 backdrop-blur-md rounded-[2.5rem] p-10 border border-white/50 shadow-xl hover:shadow-2xl transition-all duration-500 overflow-hidden text-right w-full"
+                        className="glass glass-lift tilt group relative rounded-[2.5rem] p-10 overflow-hidden text-right w-full"
                     >
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-sky-500/10 rounded-bl-[5rem] -mr-10 -mt-10 group-hover:scale-110 transition-transform duration-500"></div>
+                        <div className="absolute top-0 right-0 w-40 h-40 bg-sky-400/20 rounded-bl-[6rem] -mr-10 -mt-10 group-hover:scale-125 transition-transform duration-700"></div>
 
                         <div className="relative z-10">
-                            <div className="w-20 h-20 bg-gradient-to-br from-sky-500 to-sky-600 rounded-3xl flex items-center justify-center mb-8 shadow-lg shadow-sky-500/30 group-hover:scale-110 transition-transform duration-500">
+                            <div className="icon-tile w-20 h-20 mb-8 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-500" style={{ ['--tile-a' as any]: '#0284c7', ['--tile-b' as any]: '#38bdf8' }}>
                                 <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
                             </div>
 
-                            <h3 className="text-3xl font-bold text-gray-900 mb-4">معلم / مسؤول</h3>
-                            <p className="text-gray-500 text-lg leading-relaxed">
+                            <h3 className="text-3xl font-black text-slate-800 mb-4">معلم / مسؤول</h3>
+                            <p className="text-slate-500 text-lg leading-relaxed">
                                 الدخول إلى لوحة التحكم لإدارة المنهج والطلاب والاختبارات.
                             </p>
 
@@ -112,19 +118,19 @@ const LoginSelection: React.FC = () => {
                     {/* Student Card */}
                     <button
                         onClick={handleStudentLogin}
-                        className="group relative bg-white/70 backdrop-blur-md rounded-[2.5rem] p-10 border border-white/50 shadow-xl hover:shadow-2xl transition-all duration-500 overflow-hidden text-right w-full"
+                        className="glass glass-lift tilt group relative rounded-[2.5rem] p-10 overflow-hidden text-right w-full"
                     >
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-teal-500/10 rounded-bl-[5rem] -mr-10 -mt-10 group-hover:scale-110 transition-transform duration-500"></div>
+                        <div className="absolute top-0 right-0 w-40 h-40 bg-teal-400/20 rounded-bl-[6rem] -mr-10 -mt-10 group-hover:scale-125 transition-transform duration-700"></div>
 
                         <div className="relative z-10">
-                            <div className="w-20 h-20 bg-gradient-to-br from-teal-400 to-teal-500 rounded-3xl flex items-center justify-center mb-8 shadow-lg shadow-teal-500/30 group-hover:scale-110 transition-transform duration-500">
+                            <div className="icon-tile w-20 h-20 mb-8 group-hover:scale-110 group-hover:-rotate-6 transition-transform duration-500" style={{ ['--tile-a' as any]: '#0d9488', ['--tile-b' as any]: '#2dd4bf', ['--tile-shadow' as any]: 'rgba(20,184,166,.65)' }}>
                                 <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                                 </svg>
                             </div>
 
-                            <h3 className="text-3xl font-bold text-gray-900 mb-4">طالب</h3>
-                            <p className="text-gray-500 text-lg leading-relaxed">
+                            <h3 className="text-3xl font-black text-slate-800 mb-4">طالب</h3>
+                            <p className="text-slate-500 text-lg leading-relaxed">
                                 الدخول لمراجعة الدروس، المذكرات، والمشاركة في الاختبارات.
                             </p>
 

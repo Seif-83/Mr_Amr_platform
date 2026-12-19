@@ -1,91 +1,97 @@
-
-import React, { useState, useEffect } from 'react';
-import { HashRouter as Router, Routes, Route, useParams, Link } from 'react-router-dom';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
+import { HashRouter as Router, Routes, Route, useParams, Link, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import PrepLevelCard from './components/PrepLevelCard';
-import AdminLogin from './components/AdminLogin';
-import AdminDashboard from './components/AdminDashboard';
-import AdminExams from './components/AdminExams';
-import StudentExams from './components/StudentExams';
-import StudentExamPage from './components/StudentExamPage';
-import AdminExamResults from './components/AdminExamResults';
-import StudentLogin from './components/StudentLogin';
-import LoginSelection from './components/LoginSelection';
-import StudentManagement from './components/StudentManagement';
+import ErrorBoundary from './components/ErrorBoundary';
+import { LiquidBackground, Reveal, PageBanner, GlassLoader, useLiquidPointer } from './components/Liquid';
+import { PdfViewerModal, needsFetch, prefetchFile, useFileUrl } from './components/PdfViewer';
 import { useContentStore } from './useContentStore';
-import { Lesson } from './types';
 import { useExamStore } from './useExamStore';
 import { useStudentStore } from './useStudentStore';
-import ErrorBoundary from './components/ErrorBoundary';
+import { Lesson } from './types';
 
-const MathBackground: React.FC = () => {
+// Heavy / rarely-visited pages are loaded on demand => faster first load for students
+const AdminLogin = lazy(() => import('./components/AdminLogin'));
+const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
+const AdminExams = lazy(() => import('./components/AdminExams'));
+const AdminExamResults = lazy(() => import('./components/AdminExamResults'));
+const StudentManagement = lazy(() => import('./components/StudentManagement'));
+const StudentExams = lazy(() => import('./components/StudentExams'));
+const StudentExamPage = lazy(() => import('./components/StudentExamPage'));
+const StudentLogin = lazy(() => import('./components/StudentLogin'));
+const LoginSelection = lazy(() => import('./components/LoginSelection'));
+
+/* ------------------------------------------------------------------ */
+/* Home                                                                */
+/* ------------------------------------------------------------------ */
+
+const FEATURES = [
+  { icon: '🎥', title: 'فيديوهات شرح مبسطة', text: 'شروحات واضحة خطوة بخطوة لكل درس، تشاهدها في أي وقت.', a: '#0ea5e9', b: '#38bdf8' },
+  { icon: '📚', title: 'مذكرات PDF منظمة', text: 'مذكرات مرتبة لكل مرحلة، تفتح في ثوانٍ وتقدر تحملها.', a: '#14b8a6', b: '#2dd4bf' },
+  { icon: '📝', title: 'اختبارات تفاعلية', text: 'اختبر مستواك بعد كل درس واعرف نتيجتك فوراً.', a: '#6366f1', b: '#818cf8' },
+];
+
+const StudentExamsSection: React.FC<{ levelId: string }> = ({ levelId }) => {
+  const { exams, isLoading } = useExamStore();
+  const available = exams.filter(e => e.published && e.levelId === levelId);
+
   return (
-    <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-slate-50 blueprint-grid">
-      {/* Decorative Radial Gradients */}
-      <div className="absolute -top-[10%] -left-[10%] w-[40%] h-[40%] bg-sky-400/10 blur-[120px] rounded-full"></div>
-      <div className="absolute -bottom-[10%] -right-[10%] w-[40%] h-[40%] bg-teal-400/10 blur-[120px] rounded-full"></div>
-
-      {/* Animated Glassmorphic Symbols */}
-      <div className="absolute top-[15%] left-[10%] animate-science-float">
-        <div className="math-symbol-glass text-sky-500/40 shadow-xl overflow-hidden group">
-          <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" className="transform group-hover:scale-110 transition-transform duration-700">
-            {/* Main stylized Pi */}
-            <path d="M4 4.5C4 4.22386 4.22386 4 4.5 4H19.5C19.7761 4 20 4.22386 20 4.5V5.5C20 5.77614 19.7761 6 19.5 6H18.2C17.5 6 17 6.5 17 7.2V17C17 18.7 15.7 20 14 20H13.5C12.7 20 12 19.3 12 18.5V7C12 6.4 11.6 6 11 6H8.5C7.7 6 7 6.7 7 7.5V17C7 18.1 6.1 19 5 19H4.5C4.2 19 4 18.8 4 18.5V17.5" strokeLinecap="round" />
-            {/* Inner accent line */}
-            <path d="M14.5 6V18" stroke="currentColor" strokeWidth="0.5" strokeOpacity="0.4" />
-            <path d="M9.5 6V17" stroke="currentColor" strokeWidth="0.5" strokeOpacity="0.4" />
-          </svg>
+    <section className="mt-24">
+      <Reveal>
+        <div className="mb-10 text-center">
+          <h3 className="text-3xl font-black md:text-4xl">اختبارات لمرحلتك</h3>
+          <p className="mt-3 text-slate-500">حل اختبارات نشرها المعلم لقياس مستواك</p>
         </div>
-      </div>
+      </Reveal>
 
-      <div className="absolute bottom-[20%] right-[15%] animate-science-sway" style={{ animationDelay: '2s' }}>
-        <div className="math-symbol-glass text-teal-500/40 shadow-xl">
-          <svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <path d="M12 12c-2.5-4-6.5-4-9 0s2.5 8 9 0c2.5 4 6.5 4 9 0s-2.5-8-9 0z" />
-          </svg>
-        </div>
+      <div className="mx-auto max-w-4xl">
+        {isLoading ? (
+          <div className="skeleton h-32 rounded-3xl" />
+        ) : available.length === 0 ? (
+          <Reveal>
+            <div className="glass rounded-3xl p-10 text-center font-bold text-slate-500">لا توجد اختبارات منشورة لمرحلتك حالياً.</div>
+          </Reveal>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            {available.map((ex, i) => (
+              <Reveal key={ex.id} delay={i * 90} className="h-full">
+                <div className="glass glass-lift flex h-full flex-col justify-between rounded-3xl p-6">
+                  <div>
+                    <div className="mb-4 flex items-center gap-3">
+                      <div className="icon-tile h-12 w-12 text-xl" style={{ ['--tile-a' as any]: '#6366f1', ['--tile-b' as any]: '#38bdf8' }}>
+                        📝
+                      </div>
+                      <h4 className="text-lg font-extrabold">{ex.title}</h4>
+                    </div>
+                    <p className="text-sm leading-relaxed text-slate-500">{ex.description}</p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <span className="chip">❓ {ex.questions?.length ?? 0} سؤال</span>
+                      <span className="chip">⏱ {ex.timeLimitMinutes ? `${ex.timeLimitMinutes} دقيقة` : 'غير محدد'}</span>
+                    </div>
+                  </div>
+                  <Link to={`/exam/${ex.id}`} className="btn-liquid mt-6 w-full">
+                    ابدأ الاختبار ←
+                  </Link>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        )}
       </div>
-
-      <div className="absolute top-[45%] right-[20%] animate-science-float" style={{ animationDelay: '4s' }}>
-        <div className="math-symbol-glass text-sky-600/30 shadow-xl">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M18 4H6l6 8-6 8h12" />
-          </svg>
-        </div>
-      </div>
-
-      <div className="absolute bottom-[35%] left-[25%] animate-science-pulse">
-        <div className="math-symbol-glass text-teal-600/30 shadow-sm">
-          <svg width="45" height="45" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <path d="M18 4h-10l-2 15-3-5" />
-          </svg>
-        </div>
-      </div>
-
-      {/* Smaller dots/shapes for depth */}
-      <div className="absolute top-[30%] left-[40%] w-2 h-2 bg-sky-300/40 rounded-full animate-ping"></div>
-      <div className="absolute bottom-[40%] right-[35%] w-3 h-3 border border-teal-300/40 rotate-45 animate-pulse"></div>
-    </div>
+    </section>
   );
 };
 
 const HomePage: React.FC = () => {
   const { levels, isLoading } = useContentStore();
-  const [isStudentLoggedIn, setIsStudentLoggedIn] = useState(false);
-  const [studentLevel, setStudentLevel] = useState<string | null>(null);
-
-  // Always initialize exam store hooks to preserve hook order
-  const { exams, isLoading: isExamsLoading } = useExamStore();
-
+  const [isStudentLoggedIn, setIsStudentLoggedIn] = useState(() => sessionStorage.getItem('student_logged_in') === 'true');
+  const [studentLevel, setStudentLevel] = useState<string | null>(() => sessionStorage.getItem('student_level'));
   const { loginByPhone } = useStudentStore();
 
   useEffect(() => {
     const init = async () => {
       const loggedIn = sessionStorage.getItem('student_logged_in') === 'true';
-      const level = sessionStorage.getItem('student_level');
-
-      // AUTO LOGIN LOGIC
       if (!loggedIn) {
         const persistedPhone = localStorage.getItem('student_phone_persist');
         if (persistedPhone) {
@@ -97,9 +103,10 @@ const HomePage: React.FC = () => {
               sessionStorage.setItem('student_phone', student.phone);
               sessionStorage.setItem('student_level', student.level || '1st-prep');
               sessionStorage.setItem('student_id', (student as any).id || '');
-
               setIsStudentLoggedIn(true);
               setStudentLevel(student.level || '1st-prep');
+              // let the navbar pick up the new session
+              window.dispatchEvent(new Event('student-session-changed'));
               return;
             }
           } catch (e) {
@@ -107,121 +114,104 @@ const HomePage: React.FC = () => {
           }
         }
       }
-
       setIsStudentLoggedIn(loggedIn);
-      setStudentLevel(level);
+      setStudentLevel(sessionStorage.getItem('student_level'));
     };
-
     init();
   }, [loginByPhone]);
 
-  if (isLoading || isExamsLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center relative z-10">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-sky-200 border-t-sky-500 rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-gray-500 text-lg font-medium">جاري التحميل...</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Filter levels based on student's selection
-  const displayedLevels = isStudentLoggedIn
-    ? levels.filter(l => l.id === studentLevel)
-    : [];
-  const availableExamsForLevel = isStudentLoggedIn && studentLevel
-    ? exams.filter(e => e.published && e.levelId === studentLevel)
-    : [];
+  const displayedLevels = isStudentLoggedIn ? levels.filter(l => l.id === studentLevel) : [];
+  const studentName = sessionStorage.getItem('student_name');
 
   return (
     <div className="relative">
       <Hero />
 
-      {isStudentLoggedIn && (
-        <section id="levels" className="py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl font-extrabold text-gray-900">مرحلتك الدراسية</h2>
-            <div className="mt-4 h-1.5 w-24 bg-sky-500 mx-auto rounded-full"></div>
-            <p className="mt-6 text-gray-600 max-w-2xl mx-auto text-lg">
-              كل ما تحتاجه للتفوق في مادة الرياضيات.
-            </p>
-          </div>
+      {isStudentLoggedIn ? (
+        <section id="levels" className="relative z-10 mx-auto max-w-7xl scroll-mt-28 px-4 pb-24 pt-10 sm:px-6 lg:px-8">
+          <Reveal>
+            <div className="mb-14 text-center">
+              {studentName && <span className="chip mb-4">👋 أهلاً {studentName}</span>}
+              <h2 className="text-4xl font-black md:text-5xl">مرحلتك الدراسية</h2>
+              <div className="mx-auto mt-5 h-1.5 w-28 rounded-full bg-gradient-to-r from-sky-500 via-teal-400 to-indigo-400" />
+              <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-500">كل ما تحتاجه للتفوق في مادة الرياضيات.</p>
+            </div>
+          </Reveal>
 
-          {displayedLevels.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-12 justify-center">
-              {displayedLevels.map(level => (
-                <PrepLevelCard key={level.id} data={level} />
+          {isLoading ? (
+            <div className="mx-auto grid max-w-sm grid-cols-1 gap-10">
+              <div className="skeleton h-96 rounded-[2rem]" />
+            </div>
+          ) : displayedLevels.length > 0 ? (
+            <div className="mx-auto grid max-w-md grid-cols-1 justify-center gap-10 md:max-w-none md:grid-cols-3">
+              {displayedLevels.map((level, i) => (
+                <Reveal key={level.id} delay={i * 120} className="md:col-start-2">
+                  <PrepLevelCard data={level} />
+                </Reveal>
               ))}
             </div>
           ) : (
-            <div className="text-center p-10 bg-white/50 rounded-3xl border border-gray-100">
-              <p className="text-xl text-gray-500 font-bold">لم يتم العثور على محتوى للمرحلة المختارة.</p>
-              <Link to="/student-login" className="mt-4 inline-block text-sky-600 font-bold hover:underline">تسجيل الخروج وتغيير المرحلة</Link>
+            <div className="glass rounded-3xl p-10 text-center">
+              <p className="text-xl font-bold text-slate-500">لم يتم العثور على محتوى للمرحلة المختارة.</p>
+              <Link to="/student-login" className="mt-4 inline-block font-bold text-sky-600 hover:underline">
+                تسجيل الخروج وتغيير المرحلة
+              </Link>
             </div>
           )}
-          {/* Exams section for the student's level */}
-          {isStudentLoggedIn && (
-            <section className="mt-16">
-              <div className="text-center mb-8">
-                <h3 className="text-3xl font-extrabold">اختبارات لمرحلتك</h3>
-                <p className="text-gray-500 mt-2">حل اختبارات نشرت من قبل المعلم لقياس مستواك</p>
-              </div>
 
-              <div className="max-w-4xl mx-auto px-4">
-                {availableExamsForLevel.length === 0 ? (
-                  <div className="p-8 bg-white rounded-2xl text-center text-gray-500">لا توجد اختبارات منشورة لمرحلتك حالياً.</div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {availableExamsForLevel.map(ex => (
-                      <div key={ex.id} className="p-6 bg-white rounded-2xl border flex flex-col justify-between">
-                        <div>
-                          <h4 className="font-bold text-lg">{ex.title}</h4>
-                          <p className="text-sm text-gray-500 mt-2">{ex.description}</p>
-                          <p className="text-xs text-gray-400 mt-2">أسئلة: {ex.questions?.length ?? 0} • زمن: {ex.timeLimitMinutes ?? 'غير محدد'}</p>
-                        </div>
-                        <div className="mt-4">
-                          <Link to={`/exam/${ex.id}`} className="px-4 py-3 bg-sky-600 text-white rounded-xl">ابدأ الاختبار</Link>
-                        </div>
-                      </div>
-                    ))}
+          {studentLevel && <StudentExamsSection levelId={studentLevel} />}
+        </section>
+      ) : (
+        <>
+          <section className="relative z-10 mx-auto max-w-6xl px-4 pb-10 pt-6">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+              {FEATURES.map((f, i) => (
+                <Reveal key={f.title} delay={i * 110} className="h-full">
+                  <div className="glass glass-lift tilt h-full rounded-[2rem] p-8 text-right">
+                    <div className="icon-tile mb-6 h-16 w-16 text-3xl" style={{ ['--tile-a' as any]: f.a, ['--tile-b' as any]: f.b, ['--tile-shadow' as any]: `${f.a}99` }}>
+                      {f.icon}
+                    </div>
+                    <h3 className="mb-2 text-xl font-extrabold">{f.title}</h3>
+                    <p className="leading-relaxed text-slate-500">{f.text}</p>
                   </div>
-                )}
-              </div>
-            </section>
-          )}
-        </section>
-      )}
+                </Reveal>
+              ))}
+            </div>
+          </section>
 
-      {!isStudentLoggedIn && (
-        <section className="py-16 max-w-4xl mx-auto px-4 relative z-10 text-center">
-          <div className="bg-gradient-to-br from-sky-500 to-teal-400 rounded-[3rem] p-12 text-white shadow-xl shadow-sky-200 transform hover:scale-[1.02] transition-all duration-500">
-            <h2 className="text-4xl font-extrabold mb-6">ابدأ رحلتك التعليمية الآن</h2>
-            <p className="text-xl opacity-90 mb-10 max-w-2xl mx-auto">
-              سجل دخولك الآن للوصول إلى محتوى مرحلتك الدراسية ومتابعة دروسك أولاً بأول.
-            </p>
-            <Link
-              to="/login"
-              className="inline-block bg-white text-sky-600 px-10 py-4 rounded-2xl font-bold text-xl hover:bg-sky-50 transition-all shadow-lg hover:shadow-xl transform active:scale-95"
-            >
-              تسجيل الدخول
-            </Link>
-          </div>
-        </section>
+          <section className="relative z-10 mx-auto max-w-4xl px-4 py-16 text-center">
+            <Reveal>
+              <div className="relative overflow-hidden rounded-[3rem] p-10 text-white md:p-16 page-banner !rounded-[3rem]">
+                <h2 className="mb-5 text-3xl font-black md:text-5xl">ابدأ رحلتك التعليمية الآن</h2>
+                <p className="mx-auto mb-10 max-w-2xl text-lg font-medium text-sky-50 md:text-xl">
+                  سجل دخولك الآن للوصول إلى محتوى مرحلتك الدراسية ومتابعة دروسك أولاً بأول.
+                </p>
+                <Link to="/login" className="btn-glass !bg-white/90 !px-12 !py-4 text-xl !text-sky-700">
+                  تسجيل الدخول
+                </Link>
+              </div>
+            </Reveal>
+          </section>
+        </>
       )}
     </div>
   );
 };
 
+/* ------------------------------------------------------------------ */
+/* Locked content                                                      */
+/* ------------------------------------------------------------------ */
+
 const LessonLock: React.FC<{
   lesson: Lesson;
   levelId: string;
   onUnlock: () => void;
-  type: 'فيديوهات' | 'مذكرات'
+  type: 'فيديوهات' | 'مذكرات';
 }> = ({ lesson, levelId, onUnlock, type }) => {
   const { updateLesson } = useContentStore();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -232,8 +222,9 @@ const LessonLock: React.FC<{
       if (found.used) { setError('هذا الكود مستخدم بالفعل'); return; }
 
       const studentPhone = sessionStorage.getItem('student_phone') || sessionStorage.getItem('student_name') || null;
-      const updatedCodes = (lesson.codes || []).map(c => c.value === entered ? { ...c, used: true, assignedTo: studentPhone } : c);
+      const updatedCodes = (lesson.codes || []).map(c => (c.value === entered ? { ...c, used: true, assignedTo: studentPhone } : c));
 
+      setBusy(true);
       try {
         await updateLesson(levelId, lesson.id, { codes: updatedCodes });
         sessionStorage.setItem(`lesson_unlocked_${lesson.id}`, 'true');
@@ -241,6 +232,8 @@ const LessonLock: React.FC<{
       } catch (err) {
         console.error('Failed to mark code used', err);
         setError('حدث خطأ، يرجى المحاولة لاحقاً');
+      } finally {
+        setBusy(false);
       }
       return;
     }
@@ -254,31 +247,31 @@ const LessonLock: React.FC<{
   };
 
   return (
-    <div className="bg-glass rounded-[2rem] shadow-xl border border-white/50 p-12 text-center animate-fade-in">
-      <div className="w-20 h-20 bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-6">
-        <span className="text-5xl">🔒</span>
+    <div className="glass glass-strong animate-pop-in rounded-[2.5rem] p-10 text-center md:p-14">
+      <div className="relative mx-auto mb-7 h-24 w-24">
+        <div className="absolute inset-0 animate-ring-pulse rounded-3xl" />
+        <div className="icon-tile h-24 w-24 text-5xl" style={{ ['--tile-a' as any]: '#334155', ['--tile-b' as any]: '#0ea5e9', ['--tile-shadow' as any]: 'rgba(51,65,85,.55)' }}>
+          🔒
+        </div>
       </div>
-      <h3 className="text-white font-bold mb-2 text-2xl">هذه الـ{type} محمية بكود</h3>
+      <h3 className="mb-2 text-2xl font-black text-slate-800">هذه الـ{type} محمية بكود</h3>
       {lesson.codes && lesson.codes.length > 0 && lesson.codes.every(c => c.used) ? (
-        <div className="text-gray-300 max-w-xs mx-auto mt-4">
-          <p className="mb-2">عذراً، لا توجد أكواد متاحة حالياً.</p>
+        <div className="mx-auto mt-4 max-w-xs text-slate-500">
+          <p className="mb-2 font-bold">عذراً، لا توجد أكواد متاحة حالياً.</p>
           <p>يرجى التواصل مع المعلم للحصول على أكواد جديدة.</p>
         </div>
       ) : (
-        <form onSubmit={handleUnlock} className="w-full max-w-xs space-y-3 mt-6 mx-auto">
+        <form onSubmit={handleUnlock} className="mx-auto mt-7 w-full max-w-xs space-y-4">
           <input
             type="text"
             value={code}
-            onChange={e => setCode(e.target.value)}
+            onChange={e => { setCode(e.target.value); setError(''); }}
             placeholder="أدخل كود الوصول"
-            className="w-full px-4 py-3 rounded-lg bg-gray-800 border border-gray-700 text-white text-center focus:ring-2 focus:ring-sky-500 outline-none"
+            className="input-glass text-center font-bold"
           />
-          {error && <p className="text-red-400 text-sm font-bold">{error}</p>}
-          <button
-            type="submit"
-            className="w-full py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold transition-colors"
-          >
-            فتح المحتوى
+          {error && <p className="animate-shake text-sm font-bold text-red-500">{error}</p>}
+          <button type="submit" disabled={busy} className="btn-liquid w-full">
+            {busy ? 'جاري التحقق...' : 'فتح المحتوى'}
           </button>
         </form>
       )}
@@ -286,25 +279,57 @@ const LessonLock: React.FC<{
   );
 };
 
-const VideoLessonCard: React.FC<{ lesson: Lesson; levelId: string }> = ({ lesson, levelId }) => {
-  const [isLocked, setIsLocked] = useState<boolean>(() => {
+/* ------------------------------------------------------------------ */
+/* Videos                                                              */
+/* ------------------------------------------------------------------ */
+
+const VideoPlayer: React.FC<{ url: string; title: string }> = ({ url, title }) => {
+  const upload = needsFetch(url);
+  const { status, src, error, retry } = useFileUrl(url, upload);
+
+  if (upload) {
+    if (status === 'error') {
+      return (
+        <div className="flex h-full flex-col items-center justify-center gap-3 text-white">
+          <p>{error}</p>
+          <button onClick={retry} className="btn-glass !text-sky-700">إعادة المحاولة</button>
+        </div>
+      );
+    }
+    if (status !== 'ready') return <div className="skeleton h-full w-full" />;
+    return (
+      <video className="h-full w-full" src={src} controls controlsList="nodownload" onContextMenu={e => e.preventDefault()} />
+    );
+  }
+
+  if (url.endsWith('.mp4')) {
+    return <video className="h-full w-full" src={url} controls controlsList="nodownload" onContextMenu={e => e.preventDefault()} />;
+  }
+  return <iframe className="h-full w-full" src={url} title={title} loading="lazy" allowFullScreen />;
+};
+
+const useLocked = (lesson: Lesson) => {
+  const compute = () => {
     if (sessionStorage.getItem(`lesson_unlocked_${lesson.id}`) === 'true') return false;
     return !!lesson.code || (!!lesson.codes && lesson.codes.length > 0);
-  });
-
+  };
+  const [isLocked, setIsLocked] = useState<boolean>(compute);
   useEffect(() => {
-    const unlocked = sessionStorage.getItem(`lesson_unlocked_${lesson.id}`) === 'true';
-    if (unlocked) {
-      setIsLocked(false);
-    } else {
-      setIsLocked(!!lesson.code || (!!lesson.codes && lesson.codes.length > 0));
-    }
+    setIsLocked(compute());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson.id, lesson.code, lesson.codes]);
+  return [isLocked, setIsLocked] as const;
+};
 
-  // Get videos from lesson: either new videos array or fallback to single videoUrl
-  const videos = lesson.videos && lesson.videos.length > 0
-    ? lesson.videos
-    : (lesson.videoUrl ? [{ id: 'legacy-' + lesson.id, title: lesson.title, videoUrl: lesson.videoUrl }] : []);
+const VideoLessonCard: React.FC<{ lesson: Lesson; levelId: string }> = ({ lesson, levelId }) => {
+  const [isLocked, setIsLocked] = useLocked(lesson);
+
+  const videos =
+    lesson.videos && lesson.videos.length > 0
+      ? lesson.videos
+      : lesson.videoUrl
+        ? [{ id: 'legacy-' + lesson.id, title: lesson.title, videoUrl: lesson.videoUrl }]
+        : [];
 
   if (isLocked) {
     return <LessonLock lesson={lesson} levelId={levelId} type="فيديوهات" onUnlock={() => setIsLocked(false)} />;
@@ -312,151 +337,169 @@ const VideoLessonCard: React.FC<{ lesson: Lesson; levelId: string }> = ({ lesson
 
   return (
     <div className="space-y-8">
-      {/* Display all videos */}
-      {!isLocked && videos.map((video, idx) => (
-        <div key={video.id} className="bg-glass rounded-[2rem] shadow-xl overflow-hidden border border-white/50 flex flex-col">
-          <div className="aspect-video relative bg-black overflow-hidden">
-            {video.videoUrl && (video.videoUrl.startsWith('data:') || video.videoUrl.endsWith('.mp4')) ? (
-              <video
-                className="w-full h-full"
-                src={video.videoUrl}
-                controls
-                controlsList="nodownload"
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  return false;
-                }}
-              />
-            ) : (
-              <iframe
-                className="w-full h-full"
-                src={video.videoUrl}
-                title={video.title}
-                allowFullScreen
-              ></iframe>
-            )}
+      {videos.map((video: any, idx: number) => (
+        <Reveal key={video.id} delay={idx * 80}>
+          <div className="glass overflow-hidden rounded-[2rem]">
+            <div className="relative aspect-video overflow-hidden bg-slate-900">
+              <VideoPlayer url={video.videoUrl} title={video.title} />
+            </div>
+            <div className="p-8">
+              <h3 className="mb-3 text-2xl font-extrabold text-slate-800">📹 {video.title}</h3>
+              {video.description && <p className="leading-relaxed text-slate-500">{video.description}</p>}
+              {videos.length > 1 && (
+                <p className="mt-4 text-sm text-slate-400">
+                  الفيديو {idx + 1} من {videos.length}
+                </p>
+              )}
+            </div>
           </div>
-          <div className="p-8">
-            <h3 className="text-2xl font-bold text-gray-900 mb-3">📹 {video.title}</h3>
-            {video.description && (
-              <p className="text-gray-500 leading-relaxed">{video.description}</p>
-            )}
-            {videos.length > 1 && (
-              <p className="text-gray-400 text-sm mt-4">الفيديو {idx + 1} من {videos.length}</p>
-            )}
-          </div>
-        </div>
+        </Reveal>
       ))}
     </div>
   );
 };
+
+const CoverBox: React.FC<{ cover?: string; tint: 'sky' | 'teal'; children?: React.ReactNode; icon: React.ReactNode }> = ({ cover, tint, children, icon }) => (
+  <div
+    className={`relative aspect-video overflow-hidden ${tint === 'sky' ? 'bg-gradient-to-br from-sky-500 to-indigo-500' : 'bg-gradient-to-br from-teal-500 to-sky-500'}`}
+    style={cover ? { backgroundImage: `url(${cover})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}}
+  >
+    {!cover && <div className="absolute inset-0 flex items-center justify-center text-white/50">{icon}</div>}
+    <div className="absolute inset-0 flex items-end bg-gradient-to-t from-slate-900/70 via-slate-900/10 to-transparent p-5 transition-colors duration-500 group-hover:from-slate-900/80">
+      {children}
+    </div>
+  </div>
+);
 
 const CoursesPage: React.FC = () => {
   const { levelId } = useParams<{ levelId: string }>();
   const { levels } = useContentStore();
   const level = levels.find(l => l.id === levelId);
 
-  if (!level) return <div className="p-20 text-center font-bold text-2xl">المرحلة غير موجودة.</div>;
+  if (!level) return <div className="p-20 text-center text-2xl font-bold">المرحلة غير موجودة.</div>;
+
+  const lessons = (level.lessons || []).filter(l => (l.videos && l.videos.length > 0) || (l.videoUrl && l.videoUrl.trim() !== ''));
 
   return (
-    <div className="min-h-screen pb-32 relative z-10">
-      <div className="science-gradient pt-32 pb-48 text-white text-center px-4">
-        <h1 className="text-5xl font-extrabold mb-4">{level.titleAr}</h1>
-        <p className="text-sky-100 text-2xl">🎥 فيديوهات الشرح</p>
-        <Link to="/" className="mt-8 inline-block bg-white/10 hover:bg-white/20 px-6 py-2 rounded-full transition-all">
-          ← العودة للرئيسية
-        </Link>
-      </div>
+    <div className="relative z-10 min-h-screen pb-32">
+      <PageBanner title={level.titleAr} subtitle="🎥 فيديوهات الشرح" backTo="/" backLabel="العودة للرئيسية" />
 
-      <div className="max-w-7xl mx-auto px-4 -mt-32">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
-          {(level.lessons || [])
-            .filter(l => (l.videos && l.videos.length > 0) || (l.videoUrl && l.videoUrl.trim() !== ''))
-            .map(lesson => (
-              <Link key={lesson.id} to={`/level/${levelId}/videos/${lesson.id}`} className="block group">
-                <div className="bg-glass rounded-[2rem] shadow-xl overflow-hidden border border-white/50 hover:shadow-2xl transition-all transform hover:scale-105">
-                  <div
-                    className="aspect-video relative bg-black"
-                    style={lesson.coverImage ? { backgroundImage: `url(${lesson.coverImage})`, backgroundSize: 'cover', backgroundPosition: 'center' } : { backgroundColor: '#000' }}
-                  >
-                    {lesson.videoUrl && (lesson.videoUrl.startsWith('data:') || lesson.videoUrl.endsWith('.mp4')) ? (
-                      <div className="absolute top-2 right-2">
-                        <span className="bg-white/40 text-xs px-2 py-1 rounded">محمّل</span>
-                      </div>
-                    ) : null}
-                    <div className="absolute inset-0 bg-black/30 group-hover:bg-black/50 transition-all flex items-end p-4">
-                      <div>
-                        <h3 className="text-white text-lg font-bold">{lesson.title}</h3>
-                      </div>
+      <div className="mx-auto -mt-24 max-w-7xl px-4">
+        {lessons.length === 0 ? (
+          <div className="glass rounded-[2rem] p-16 text-center">
+            <div className="mb-4 text-6xl">🎬</div>
+            <h3 className="text-2xl font-extrabold">لا توجد فيديوهات حالياً</h3>
+            <p className="mt-2 text-slate-500">سيتم إضافة الفيديوهات قريباً لهذه المرحلة.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+            {lessons.map((lesson, i) => (
+              <Reveal key={lesson.id} delay={(i % 3) * 100} className="h-full">
+                <Link to={`/level/${levelId}/videos/${lesson.id}`} className="group block h-full">
+                  <div className="glass glass-lift tilt flex h-full flex-col overflow-hidden rounded-[2rem]">
+                    <CoverBox
+                      cover={lesson.coverImage}
+                      tint="sky"
+                      icon={<svg className="h-16 w-16" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h12a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V6zm2 0v8h12V6H4zm3 2l5 2-5 2V8z" /></svg>}
+                    >
+                      <h3 className="text-lg font-extrabold text-white drop-shadow">{lesson.title}</h3>
+                      <span className="absolute left-4 top-4 flex h-12 w-12 items-center justify-center rounded-full bg-white/25 text-xl text-white shadow-lg backdrop-blur-md transition-transform duration-500 group-hover:scale-125">
+                        ▶
+                      </span>
+                    </CoverBox>
+                    <div className="p-5">
+                      <p className="line-clamp-2 text-sm text-slate-600">{lesson.description}</p>
                     </div>
                   </div>
-                  <div className="p-4">
-                    <p className="text-gray-600 text-sm line-clamp-2">{lesson.description}</p>
-                  </div>
-                </div>
-              </Link>
+                </Link>
+              </Reveal>
             ))}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
 };
 
-const NoteLessonCard: React.FC<{ lesson: Lesson; levelId: string }> = ({ lesson, levelId }) => {
-  const [isLocked, setIsLocked] = useState<boolean>(() => {
-    if (sessionStorage.getItem(`lesson_unlocked_${lesson.id}`) === 'true') return false;
-    return !!lesson.code || (!!lesson.codes && lesson.codes.length > 0);
-  });
+/* ------------------------------------------------------------------ */
+/* Notes (PDF)                                                         */
+/* ------------------------------------------------------------------ */
 
+const NoteLessonCard: React.FC<{ lesson: Lesson; levelId: string }> = ({ lesson, levelId }) => {
+  const [isLocked, setIsLocked] = useLocked(lesson);
+  const [openPdf, setOpenPdf] = useState<{ title: string; url: string } | null>(null);
+
+  const pdfs =
+    lesson.pdfFiles && lesson.pdfFiles.length > 0
+      ? lesson.pdfFiles
+      : lesson.pdfUrl
+        ? [{ id: 'legacy-' + lesson.id, title: lesson.title, pdfUrl: lesson.pdfUrl }]
+        : [];
+
+  // start downloading the first files in the background so they open instantly
   useEffect(() => {
-    const unlocked = sessionStorage.getItem(`lesson_unlocked_${lesson.id}`) === 'true';
-    if (unlocked) {
-      setIsLocked(false);
-    } else {
-      setIsLocked(!!lesson.code || (!!lesson.codes && lesson.codes.length > 0));
-    }
-  }, [lesson.id, lesson.code, lesson.codes]);
+    if (isLocked) return;
+    pdfs.slice(0, 3).forEach(p => prefetchFile(p.pdfUrl));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLocked, lesson.id]);
 
   if (isLocked) {
     return <LessonLock lesson={lesson} levelId={levelId} type="مذكرات" onUnlock={() => setIsLocked(false)} />;
   }
 
-  const pdfs = lesson.pdfFiles && lesson.pdfFiles.length > 0
-    ? lesson.pdfFiles
-    : (lesson.pdfUrl ? [{ id: 'legacy-' + lesson.id, title: lesson.title, pdfUrl: lesson.pdfUrl }] : []);
+  const rowClass =
+    'group/btn glass relative flex w-full items-center justify-between rounded-2xl px-5 py-4 text-right font-bold text-teal-800 transition-transform duration-300 hover:-translate-y-1 active:scale-[0.98]';
+
+  const rowInner = (idx: number, title: string) => (
+    <>
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-400 to-sky-400 text-sm font-black text-white shadow-md">
+          {idx + 1}
+        </span>
+        <span className="line-clamp-1">{title}</span>
+      </div>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/70 text-teal-600 transition-all duration-300 group-hover/btn:scale-110 group-hover/btn:bg-teal-500 group-hover/btn:text-white">
+        <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+        </svg>
+      </span>
+    </>
+  );
 
   return (
-    <div className="bg-glass rounded-[2rem] shadow-xl overflow-hidden border border-white/50 flex flex-col hover:shadow-2xl transition-all group animate-fade-in">
-      <div className="h-48 bg-teal-50 flex items-center justify-center text-teal-600">
-        <svg className="w-16 h-16" fill="currentColor" viewBox="0 0 20 20"><path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"></path><path fillRule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clipRule="evenodd"></path></svg>
-      </div>
-      <div className="p-8">
-        <h3 className="text-2xl font-bold text-gray-900 mb-3 font-sans pb-2 border-b border-gray-100">{lesson.title}</h3>
-        {lesson.description && <p className="text-gray-500 leading-relaxed mb-6 text-sm">{lesson.description}</p>}
-
-        <div className="space-y-3">
-          {pdfs.map((pdf, idx) => (
-            <a
-              key={pdf.id}
-              href={pdf.pdfUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full py-4 bg-white border border-teal-100 text-teal-700 rounded-2xl font-bold hover:bg-teal-600 hover:text-white transition-all flex items-center justify-between px-6 shadow-sm hover:shadow-md group/btn"
-            >
-              <div className="flex items-center gap-3">
-                <span className="w-8 h-8 rounded-full bg-teal-50 text-teal-600 flex items-center justify-center text-xs group-hover/btn:bg-white/20 group-hover/btn:text-white">
-                  {idx + 1}
-                </span>
-                <span className="line-clamp-1">{pdf.title}</span>
-              </div>
-              <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-            </a>
-          ))}
+    <div className="glass animate-pop-in overflow-hidden rounded-[2rem]">
+      <div className="relative flex h-44 items-center justify-center overflow-hidden bg-gradient-to-br from-teal-400/30 via-sky-300/20 to-indigo-300/30">
+        <div className="icon-tile h-20 w-20 animate-science-float" style={{ ['--tile-a' as any]: '#14b8a6', ['--tile-b' as any]: '#0ea5e9' }}>
+          <svg className="h-10 w-10" fill="currentColor" viewBox="0 0 20 20"><path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" /><path fillRule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clipRule="evenodd" /></svg>
         </div>
       </div>
+      <div className="p-8">
+        <h3 className="mb-3 border-b border-white/70 pb-3 text-2xl font-extrabold text-slate-800">{lesson.title}</h3>
+        {lesson.description && <p className="mb-6 text-sm leading-relaxed text-slate-500">{lesson.description}</p>}
+
+        <div className="space-y-3">
+          {pdfs.map((pdf, idx) =>
+            needsFetch(pdf.pdfUrl) ? (
+              <button
+                key={pdf.id}
+                type="button"
+                className={rowClass}
+                onMouseEnter={() => prefetchFile(pdf.pdfUrl)}
+                onClick={() => setOpenPdf({ title: pdf.title || lesson.title, url: pdf.pdfUrl })}
+              >
+                {rowInner(idx, pdf.title)}
+              </button>
+            ) : (
+              <a key={pdf.id} href={pdf.pdfUrl} target="_blank" rel="noopener noreferrer" className={rowClass}>
+                {rowInner(idx, pdf.title)}
+              </a>
+            )
+          )}
+        </div>
+      </div>
+
+      {openPdf && <PdfViewerModal title={openPdf.title} url={openPdf.url} onClose={() => setOpenPdf(null)} />}
     </div>
   );
 };
@@ -466,54 +509,44 @@ const NotesPlaylistPage: React.FC = () => {
   const { levels } = useContentStore();
   const level = levels.find(l => l.id === levelId);
 
-  if (!level) return <div className="p-20 text-center font-bold text-2xl">المرحلة غير موجودة.</div>;
+  if (!level) return <div className="p-20 text-center text-2xl font-bold">المرحلة غير موجودة.</div>;
 
   const lessonsWithNotes = (level.lessons || []).filter(l => (l.pdfFiles && l.pdfFiles.length > 0) || (l.pdfUrl && l.pdfUrl.trim() !== ''));
 
   return (
-    <div className="min-h-screen pb-32 relative z-10">
-      <div className="science-gradient pt-32 pb-48 text-white text-center px-4">
-        <h1 className="text-5xl font-extrabold mb-4">{level.titleAr}</h1>
-        <p className="text-sky-100 text-2xl">📚 مذكرات الشرح</p>
-        <Link to="/" className="mt-8 inline-block bg-white/10 hover:bg-white/20 px-6 py-2 rounded-full transition-all">
-          ← العودة للرئيسية
-        </Link>
-      </div>
+    <div className="relative z-10 min-h-screen pb-32">
+      <PageBanner title={level.titleAr} subtitle="📚 مذكرات الشرح" backTo="/" backLabel="العودة للرئيسية" />
 
-      <div className="max-w-7xl mx-auto px-4 -mt-32">
+      <div className="mx-auto -mt-24 max-w-7xl px-4">
         {lessonsWithNotes.length === 0 ? (
-          <div className="bg-white rounded-3xl p-20 text-center shadow-xl">
-            <div className="text-6xl mb-6">📭</div>
-            <h3 className="text-2xl font-bold text-gray-900 mb-2">لا توجد مذكرات حالياً</h3>
-            <p className="text-gray-500">سيتم إضافة المذكرات قريباً لهذه المرحلة.</p>
+          <div className="glass rounded-[2rem] p-16 text-center">
+            <div className="mb-6 text-6xl">📭</div>
+            <h3 className="mb-2 text-2xl font-extrabold">لا توجد مذكرات حالياً</h3>
+            <p className="text-slate-500">سيتم إضافة المذكرات قريباً لهذه المرحلة.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
-            {lessonsWithNotes.map(lesson => (
-              <Link key={lesson.id} to={`/level/${levelId}/notes/${lesson.id}`} className="block group">
-                <div className="bg-glass rounded-[2rem] shadow-xl overflow-hidden border border-white/50 hover:shadow-2xl transition-all transform hover:scale-105 h-full flex flex-col">
-                  <div
-                    className="aspect-video relative bg-teal-600 flex items-center justify-center"
-                    style={lesson.coverImage ? { backgroundImage: `url(${lesson.coverImage})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}}
-                  >
-                    {!lesson.coverImage && (
-                      <svg className="w-16 h-16 text-white opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                      </svg>
-                    )}
-                    <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-all flex items-end p-6">
-                      <h3 className="text-white text-xl font-bold line-clamp-2">{lesson.title}</h3>
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+            {lessonsWithNotes.map((lesson, i) => (
+              <Reveal key={lesson.id} delay={(i % 3) * 100} className="h-full">
+                <Link to={`/level/${levelId}/notes/${lesson.id}`} className="group block h-full">
+                  <div className="glass glass-lift tilt flex h-full flex-col overflow-hidden rounded-[2rem]">
+                    <CoverBox
+                      cover={lesson.coverImage}
+                      tint="teal"
+                      icon={<svg className="h-16 w-16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>}
+                    >
+                      <h3 className="line-clamp-2 text-xl font-extrabold text-white drop-shadow">{lesson.title}</h3>
+                    </CoverBox>
+                    <div className="flex flex-grow flex-col p-6">
+                      <p className="mb-4 line-clamp-2 flex-grow text-sm text-slate-600">{lesson.description}</p>
+                      <div className="flex items-center justify-between text-sm font-bold text-teal-600">
+                        <span className="transition-transform duration-300 group-hover:-translate-x-1">عرض المذكرة ←</span>
+                        <span className="chip !py-1">{lesson.pdfFiles?.length || (lesson.pdfUrl ? 1 : 0)} ملف</span>
+                      </div>
                     </div>
                   </div>
-                  <div className="p-6 flex-grow">
-                    <p className="text-gray-600 text-sm line-clamp-2 mb-4">{lesson.description}</p>
-                    <div className="flex items-center justify-between text-teal-600 font-bold text-sm">
-                      <span>عرض المذكرة ←</span>
-                      <span className="bg-teal-50 px-3 py-1 rounded-full">{lesson.pdfFiles?.length || (lesson.pdfUrl ? 1 : 0)} ملف</span>
-                    </div>
-                  </div>
-                </div>
-              </Link>
+                </Link>
+              </Reveal>
             ))}
           </div>
         )}
@@ -528,62 +561,13 @@ const NoteViewerPage: React.FC = () => {
   const level = levels.find(l => l.id === levelId);
   const lesson = level?.lessons?.find(les => les.id === lessonId);
 
-  if (!level || !lesson) return <div className="p-20 text-center font-bold text-2xl">المحتوى غير موجود.</div>;
+  if (!level || !lesson) return <div className="p-20 text-center text-2xl font-bold">المحتوى غير موجود.</div>;
 
   return (
-    <div className="min-h-screen pb-32 relative z-10 text-right" dir="rtl">
-      <div className="science-gradient pt-32 pb-12 text-white text-center px-4">
-        <Link to={`/level/${levelId}/notes`} className="inline-block bg-white/10 hover:bg-white/20 px-6 py-2 rounded-full transition-all mb-4">
-          ← العودة للمذكرات
-        </Link>
-        <h1 className="text-4xl font-extrabold mb-4">{lesson.title}</h1>
-      </div>
-
-      <div className="max-w-4xl mx-auto px-4 -mt-12">
+    <div className="relative z-10 min-h-screen pb-32 text-right" dir="rtl">
+      <PageBanner title={lesson.title} backTo={`/level/${levelId}/notes`} backLabel="العودة للمذكرات" compact />
+      <div className="mx-auto -mt-14 max-w-4xl px-4">
         <NoteLessonCard lesson={lesson} levelId={level.id} />
-      </div>
-    </div>
-  );
-};
-
-const ContentPage: React.FC<{ type: 'videos' | 'notes' }> = ({ type }) => {
-  const { levelId } = useParams<{ levelId: string }>();
-  const { levels, isLoading } = useContentStore();
-  const level = levels.find(l => l.id === levelId);
-
-  if (!level) return <div className="p-20 text-center font-bold text-2xl">المرحلة غير موجودة.</div>;
-
-  return (
-    <div className="min-h-screen pb-32 relative z-10">
-      <div className="science-gradient pt-32 pb-48 text-white text-center px-4">
-        <h1 className="text-5xl font-extrabold mb-4">{level.titleAr}</h1>
-        <p className="text-sky-100 text-2xl">{type === 'videos' ? '🎥 فيديوهات الشرح' : '📚 مذكرات الشرح'}</p>
-        <Link to="/" className="mt-8 inline-block bg-white/10 hover:bg-white/20 px-6 py-2 rounded-full transition-all">
-          ← العودة للرئيسية
-        </Link>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 -mt-32">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
-          {type === 'notes' && (level.lessons || []).filter(l => l.pdfUrl && l.pdfUrl.trim() !== '').length === 0 && (
-            <div className="col-span-3 text-center py-20 text-gray-400">
-              <div className="text-5xl mb-4">📭</div>
-              <p className="text-xl font-bold">لا توجد مذكرات لهذه المرحلة حالياً</p>
-            </div>
-          )}
-          {(type === 'notes'
-            ? (level.lessons || []).filter(l => l.pdfUrl && l.pdfUrl.trim() !== '')
-            : (level.lessons || [])
-          ).map(lesson => (
-            <React.Fragment key={lesson.id}>
-              {type === 'videos' ? (
-                <VideoLessonCard lesson={lesson} levelId={level.id} />
-              ) : (
-                <NoteLessonCard lesson={lesson} levelId={level.id} />
-              )}
-            </React.Fragment>
-          ))}
-        </div>
       </div>
     </div>
   );
@@ -595,77 +579,106 @@ const VideoPlayerPage: React.FC = () => {
   const level = levels.find(l => l.id === levelId);
   const lesson = level?.lessons?.find(les => les.id === lessonId);
 
-  if (!level || !lesson) return <div className="p-20 text-center font-bold text-2xl">الدرس غير موجود.</div>;
+  if (!level || !lesson) return <div className="p-20 text-center text-2xl font-bold">الدرس غير موجود.</div>;
 
   return (
-    <div className="min-h-screen pb-32 relative z-10">
-      <div className="science-gradient pt-32 pb-12 text-white text-center px-4">
-        <Link to={`/level/${levelId}/courses`} className="inline-block bg-white/10 hover:bg-white/20 px-6 py-2 rounded-full transition-all mb-4">
-          ← العودة للفيديوهات
-        </Link>
-        <h1 className="text-4xl font-extrabold mb-4">{lesson.title}</h1>
-      </div>
-
-      <div className="max-w-4xl mx-auto px-4 -mt-12">
+    <div className="relative z-10 min-h-screen pb-32">
+      <PageBanner title={lesson.title} backTo={`/level/${levelId}/courses`} backLabel="العودة للفيديوهات" compact />
+      <div className="mx-auto -mt-14 max-w-4xl px-4">
         <VideoLessonCard lesson={lesson} levelId={level.id} />
       </div>
     </div>
   );
 };
 
-const App: React.FC = () => {
-  return (
-    <Router>
-      <div className="min-h-screen flex flex-col relative bg-slate-50">
-        <MathBackground />
-        <Navbar />
-        <main className="flex-grow">
-          <ErrorBoundary>
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/level/:levelId/courses" element={<CoursesPage />} />
-              <Route path="/level/:levelId/videos/:lessonId" element={<VideoPlayerPage />} />
-              <Route path="/level/:levelId/videos" element={<CoursesPage />} />
-              <Route path="/level/:levelId/notes" element={<NotesPlaylistPage />} />
-              <Route path="/level/:levelId/notes/:lessonId" element={<NoteViewerPage />} />
-              <Route path="/admin-login" element={<AdminLogin />} />
-              <Route path="/admin" element={<AdminDashboard />} />
-              <Route path="/admin/exams" element={<AdminExams />} />
-              <Route path="/admin/exam-results" element={<AdminExamResults />} />
-              <Route path="/exams" element={<StudentExams />} />
-              <Route path="/exam/:examId" element={<StudentExamPage />} />
-              <Route path="/student-login" element={<StudentLogin />} />
-              <Route path="/login" element={<LoginSelection />} />
-              <Route path="/admin/students" element={<StudentManagement />} />
-            </Routes>
-          </ErrorBoundary>
-        </main>
+/* ------------------------------------------------------------------ */
+/* Shell                                                               */
+/* ------------------------------------------------------------------ */
 
-        <footer className="bg-gray-900 text-gray-400 py-20 px-4 relative z-10">
-          <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-12 items-center text-center md:text-right">
-            <div>
-              <h3 className="text-white text-2xl font-extrabold mb-4">الأستاذ عمرو محسن</h3>
-              <p className="text-lg">رحلتك نحو التميز في مادة الرياضيات تبدأ من هنا.</p>
-            </div>
-            <div className="flex justify-center gap-6">
-              <a href="https://www.facebook.com/share/18EimSRbRB/" target="_blank" rel="noopener noreferrer" className="w-12 h-12 bg-white/10 rounded-xl flex items-center justify-center hover:bg-sky-500 hover:text-white transition-all" title="فيسبوك">
-                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" /></svg>
-              </a>
-              <a href="https://youtube.com/@amrmohsenhassan?si=oaRiOSRqDWX68W-L" target="_blank" rel="noopener noreferrer" className="w-12 h-12 bg-white/10 rounded-xl flex items-center justify-center hover:bg-red-500 hover:text-white transition-all" title="يوتيوب">
-                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" /></svg>
-              </a>
-              <a href="https://wa.me/201211143632" target="_blank" rel="noopener noreferrer" className="w-12 h-12 bg-white/10 rounded-xl flex items-center justify-center hover:bg-green-500 hover:text-white transition-all" title="واتساب">
-                <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" /></svg>
-              </a>
-            </div>
-            <div className="text-sm">
-              &copy; {new Date().getFullYear()} جميع الحقوق محفوظة لمنصة الأستاذ عمرو محسن التعليمية
-            </div>
-          </div>
-        </footer>
+const SocialLink: React.FC<{ href: string; title: string; hover: string; children: React.ReactNode }> = ({ href, title, hover, children }) => (
+  <a
+    href={href}
+    target="_blank"
+    rel="noopener noreferrer"
+    title={title}
+    className={`flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-white/80 shadow-[inset_0_1px_1px_rgba(255,255,255,.4)] transition-all duration-300 hover:-translate-y-1.5 hover:scale-110 hover:text-white ${hover}`}
+  >
+    {children}
+  </a>
+);
+
+const Footer: React.FC = () => (
+  <footer className="glass glass-dark relative z-10 mt-10 rounded-t-[3rem] px-4 py-16 !border-b-0">
+    <div className="relative z-10 mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 text-center md:grid-cols-3 md:text-right">
+      <div>
+        <h3 className="mb-3 text-2xl font-black text-white">الأستاذ عمرو محسن</h3>
+        <p className="text-lg text-slate-200">رحلتك نحو التميز في مادة الرياضيات تبدأ من هنا.</p>
       </div>
-    </Router>
+      <div className="flex justify-center gap-5">
+        <SocialLink href="https://www.facebook.com/share/18EimSRbRB/" title="فيسبوك" hover="hover:bg-sky-500">
+          <svg className="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" /></svg>
+        </SocialLink>
+        <SocialLink href="https://youtube.com/@amrmohsenhassan?si=oaRiOSRqDWX68W-L" title="يوتيوب" hover="hover:bg-red-500">
+          <svg className="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" /></svg>
+        </SocialLink>
+        <SocialLink href="https://wa.me/201211143632" title="واتساب" hover="hover:bg-green-500">
+          <svg className="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" /></svg>
+        </SocialLink>
+      </div>
+      <div className="text-sm text-slate-300">&copy; {new Date().getFullYear()} جميع الحقوق محفوظة لمنصة الأستاذ عمرو محسن التعليمية</div>
+    </div>
+  </footer>
+);
+
+const Shell: React.FC = () => {
+  const location = useLocation();
+  useLiquidPointer();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [location.pathname]);
+
+  // admin + exam pages keep their layout but get the glass look through the `legacy-glass` scope
+  const legacy = /^\/(admin|exam)/.test(location.pathname) && location.pathname !== '/admin-login';
+
+  return (
+    <div className="relative flex min-h-screen flex-col">
+      <LiquidBackground />
+      <Navbar />
+      <main className={`relative z-10 flex-grow ${legacy ? 'legacy-glass' : ''}`}>
+        <ErrorBoundary>
+          <Suspense fallback={<GlassLoader />}>
+            <div key={location.pathname} className="animate-page-in">
+              <Routes location={location}>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/level/:levelId/courses" element={<CoursesPage />} />
+                <Route path="/level/:levelId/videos/:lessonId" element={<VideoPlayerPage />} />
+                <Route path="/level/:levelId/videos" element={<CoursesPage />} />
+                <Route path="/level/:levelId/notes" element={<NotesPlaylistPage />} />
+                <Route path="/level/:levelId/notes/:lessonId" element={<NoteViewerPage />} />
+                <Route path="/admin-login" element={<AdminLogin />} />
+                <Route path="/admin" element={<AdminDashboard />} />
+                <Route path="/admin/exams" element={<AdminExams />} />
+                <Route path="/admin/exam-results" element={<AdminExamResults />} />
+                <Route path="/exams" element={<StudentExams />} />
+                <Route path="/exam/:examId" element={<StudentExamPage />} />
+                <Route path="/student-login" element={<StudentLogin />} />
+                <Route path="/login" element={<LoginSelection />} />
+                <Route path="/admin/students" element={<StudentManagement />} />
+              </Routes>
+            </div>
+          </Suspense>
+        </ErrorBoundary>
+      </main>
+      <Footer />
+    </div>
   );
 };
+
+const App: React.FC = () => (
+  <Router>
+    <Shell />
+  </Router>
+);
 
 export default App;

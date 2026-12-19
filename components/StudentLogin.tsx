@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStudentStore } from '../useStudentStore';
 
@@ -12,6 +12,10 @@ const StudentLogin: React.FC = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const navigate = useNavigate();
     const { registerStudent, loginByPhone } = useStudentStore();
+
+    useEffect(() => {
+        sessionStorage.removeItem('admin_authenticated');
+    }, []);
 
     const handlePhoneSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -32,6 +36,7 @@ const StudentLogin: React.FC = () => {
             const student = await loginByPhone(phoneClean);
             if (student) {
                 // Success: Persistent login
+                sessionStorage.removeItem('admin_authenticated');
                 sessionStorage.setItem('student_logged_in', 'true');
                 sessionStorage.setItem('student_name', student.name);
                 sessionStorage.setItem('student_phone', student.phone);
@@ -71,6 +76,7 @@ const StudentLogin: React.FC = () => {
 
         try {
             const id = await registerStudent(name.trim(), phoneClean, level);
+            sessionStorage.removeItem('admin_authenticated');
             sessionStorage.setItem('student_logged_in', 'true');
             sessionStorage.setItem('student_name', name.trim());
             sessionStorage.setItem('student_phone', phoneClean);
@@ -89,10 +95,10 @@ const StudentLogin: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center relative z-10 px-4">
-            <div className="bg-glass rounded-[2.5rem] shadow-2xl p-10 md:p-16 text-center max-w-md w-full border border-white/50">
+        <div className="min-h-[85vh] flex items-center justify-center relative z-10 px-4 py-10">
+            <div className="glass glass-strong animate-pop-in rounded-[2.5rem] p-10 md:p-14 text-center max-w-md w-full">
                 {/* Student Icon */}
-                <div className="w-24 h-24 bg-gradient-to-br from-sky-500 to-teal-400 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-lg shadow-sky-500/30">
+                <div className="icon-tile w-24 h-24 mx-auto mb-8 animate-science-float">
                     <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                     </svg>
@@ -100,8 +106,8 @@ const StudentLogin: React.FC = () => {
 
                 {step === 1 ? (
                     <>
-                        <h2 className="text-3xl font-bold text-gray-900 mb-2">تسجيل الدخول</h2>
-                        <p className="text-gray-500 mb-10 text-lg">أدخل رقم الهاتف للمتابعة</p>
+                        <h2 className="text-3xl font-black text-slate-800 mb-2">تسجيل الدخول</h2>
+                        <p className="text-slate-500 mb-10 text-lg">أدخل رقم الهاتف للمتابعة</p>
 
                         <form onSubmit={handlePhoneSubmit} className="space-y-5">
                             <div>
@@ -110,17 +116,17 @@ const StudentLogin: React.FC = () => {
                                     value={phone}
                                     onChange={(e) => { setPhone(e.target.value); setError(''); }}
                                     placeholder="01XXXXXXXXX"
-                                    className="w-full p-5 bg-white border border-gray-200 rounded-2xl text-center text-lg font-bold focus:ring-4 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all shadow-sm"
+                                    className="input-glass text-center text-lg font-bold !p-5"
                                     dir="ltr"
                                     maxLength={11}
                                     autoFocus
                                 />
                             </div>
-                            {error && <p className="text-red-500 font-bold animate-fade-in">{error}</p>}
+                            {error && <p className="text-red-500 font-bold animate-shake">{error}</p>}
                             <button
                                 type="submit"
                                 disabled={isSubmitting}
-                                className="w-full py-5 science-gradient text-white rounded-2xl font-bold text-xl hover:shadow-2xl transition-all transform active:scale-95 disabled:opacity-60"
+                                className="btn-liquid w-full !py-4 text-xl"
                             >
                                 {isSubmitting ? 'جاري التحقق...' : 'دخول'}
                             </button>
@@ -128,8 +134,8 @@ const StudentLogin: React.FC = () => {
                     </>
                 ) : (
                     <div className="animate-fade-in">
-                        <h2 className="text-3xl font-bold text-gray-900 mb-2">حساب جديد</h2>
-                        <p className="text-gray-500 mb-10 text-lg">أهلاً بك! يرجى إكمال بياناتك</p>
+                        <h2 className="text-3xl font-black text-slate-800 mb-2">حساب جديد</h2>
+                        <p className="text-slate-500 mb-10 text-lg">أهلاً بك! يرجى إكمال بياناتك</p>
 
                         <form onSubmit={handleRegisterSubmit} className="space-y-5">
                             <div>
@@ -138,7 +144,7 @@ const StudentLogin: React.FC = () => {
                                     value={name}
                                     onChange={(e) => { setName(e.target.value); setError(''); }}
                                     placeholder="الاسم الثلاثي بالعربي"
-                                    className="w-full p-5 bg-white border border-gray-200 rounded-2xl text-center text-lg font-bold focus:ring-4 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all shadow-sm"
+                                    className="input-glass text-center text-lg font-bold !p-5"
                                     autoFocus
                                 />
                             </div>
@@ -155,9 +161,9 @@ const StudentLogin: React.FC = () => {
                                             key={l.id}
                                             type="button"
                                             onClick={() => setLevel(l.id)}
-                                            className={`p-3 rounded-xl border-2 font-bold transition-all ${level === l.id
-                                                ? 'border-sky-500 bg-sky-50 text-sky-600'
-                                                : 'border-gray-100 bg-white text-gray-500 hover:border-gray-200'
+                                            className={`p-3 rounded-2xl border font-bold transition-all duration-300 active:scale-95 ${level === l.id
+                                                ? 'border-sky-400 bg-gradient-to-br from-sky-500 to-teal-400 text-white shadow-lg shadow-sky-500/30 scale-105'
+                                                : 'border-white/80 bg-white/50 text-slate-500 hover:bg-white/90 hover:-translate-y-0.5'
                                                 }`}
                                         >
                                             {l.label}
@@ -171,7 +177,7 @@ const StudentLogin: React.FC = () => {
                             <button
                                 type="submit"
                                 disabled={isSubmitting}
-                                className="w-full py-5 science-gradient text-white rounded-2xl font-bold text-xl hover:shadow-2xl transition-all transform active:scale-95 disabled:opacity-60"
+                                className="btn-liquid w-full !py-4 text-xl"
                             >
                                 {isSubmitting ? 'جاري التسجيل...' : 'تأكيد البيانات'}
                             </button>
@@ -180,7 +186,7 @@ const StudentLogin: React.FC = () => {
                     </div>
                 )}
 
-                <p className="mt-6 text-sm text-gray-400">بيانات التسجيل تُستخدم للمتابعة مع المعلم فقط.</p>
+                <p className="mt-6 text-sm text-slate-400">بيانات التسجيل تُستخدم للمتابعة مع المعلم فقط.</p>
             </div>
         </div>
     );

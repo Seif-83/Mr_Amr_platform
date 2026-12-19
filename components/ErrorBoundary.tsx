@@ -30,8 +30,8 @@ class ErrorBoundary extends (Component as new (props: ErrorBoundaryProps) => Com
     if (state.hasError) {
       return (
         <div className="min-h-screen flex items-center justify-center p-8">
-          <div className="max-w-4xl w-full bg-white rounded-2xl shadow p-6 border">
-            <h2 className="text-2xl font-bold mb-3">حدث خطأ غير متوقع</h2>
+          <div className="glass glass-strong max-w-4xl w-full rounded-[2rem] p-8">
+            <h2 className="text-2xl font-black mb-3">⚠️ حدث خطأ غير متوقع</h2>
             <p className="text-sm text-gray-600 mb-4">للاستكشاف السريع، قم بنسخ الخطأ المرفق وأرسله لي.</p>
             <div className="mb-4">
               <details className="whitespace-pre-wrap bg-gray-50 p-3 rounded">
@@ -41,8 +41,8 @@ class ErrorBoundary extends (Component as new (props: ErrorBoundaryProps) => Com
               </details>
             </div>
             <div className="flex gap-3">
-              <button onClick={() => window.location.reload()} className="px-4 py-2 bg-sky-600 text-white rounded">إعادة تحميل الصفحة</button>
-              <button onClick={() => { (this as any).setState({ hasError: false, error: null, info: null }); }} className="px-4 py-2 bg-gray-100 rounded">إخفاء</button>
+              <button onClick={() => window.location.reload()} className="btn-liquid !py-2">إعادة تحميل الصفحة</button>
+              <button onClick={() => { (this as any).setState({ hasError: false, error: null, info: null }); }} className="btn-glass !py-2">إخفاء</button>
             </div>
           </div>
         </div>

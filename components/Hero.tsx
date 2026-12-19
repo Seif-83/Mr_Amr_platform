@@ -1,58 +1,125 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useContentStore } from '../useContentStore';
+import { Reveal } from './Liquid';
 
 const Hero: React.FC = () => {
   const { siteSettings } = useContentStore();
+  const loggedIn = sessionStorage.getItem('student_logged_in') === 'true';
 
   return (
-    <div className="relative overflow-hidden pt-20 pb-32 z-10 bg-transparent">
-      {/* Soft Glows */}
-      <div className="absolute top-0 right-0 -mr-20 -mt-20 w-[40rem] h-[40rem] bg-sky-100 rounded-full blur-[100px] opacity-40"></div>
-      <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-[30rem] h-[30rem] bg-teal-100 rounded-full blur-[100px] opacity-40"></div>
+    <section className="relative z-10 overflow-hidden">
+      <div className="relative mx-auto max-w-7xl px-4 pb-20 pt-14 sm:px-6 lg:px-8 lg:pb-28 lg:pt-20">
+        <div className="grid grid-cols-1 items-center gap-14 lg:grid-cols-12">
+          {/* Text */}
+          <div className="order-1 text-center lg:col-span-7 lg:text-right">
+            <Reveal>
+              <span className="chip mb-6">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-teal-400 opacity-75" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-teal-500" />
+                </span>
+                منصة تعليمية للمرحلة الإعدادية
+              </span>
+            </Reveal>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-32 relative">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          {/* Text Section (7 Columns on Large Screens) */}
-          <div className="lg:col-span-7 text-right order-1">
-            <h1 className="text-5xl lg:text-7xl font-black text-gray-900 leading-tight mb-8">
-              <span className="block mb-4 text-gray-800">الرياضيات اسهل مع</span>
-              <span className="block science-gradient bg-clip-text text-transparent">الأستاذ عمرو محسن</span>
-            </h1>
-            <p className="mt-8 text-2xl text-gray-600 leading-relaxed max-w-2xl font-medium">
-              نفتح لك أبواب التميز في مادة الرياضيات. شروحات مبسطة، تمارين تفاعلية، ومتابعة دقيقة لكل طالب.
-            </p>
-            <div className="mt-12 flex flex-wrap gap-6 justify-center lg:justify-start">
-              <a href="https://wa.me/201211143632" className="px-12 py-5 science-gradient text-white text-xl font-bold rounded-[2rem] shadow-2xl shadow-sky-500/40 hover:scale-105 transition-all flex items-center gap-3">
-                <span>تواصل معنا الآن</span>
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
-              </a>
-            </div>
+            <Reveal delay={100}>
+              <h1 className="mb-8 text-5xl font-black leading-[1.15] text-slate-900 lg:text-7xl">
+                <span className="mb-3 block">الرياضيات أسهل مع</span>
+                <span className="text-gradient block pb-2">الأستاذ عمرو محسن</span>
+              </h1>
+            </Reveal>
+
+            <Reveal delay={220}>
+              <p className="mx-auto max-w-2xl text-xl font-medium leading-relaxed text-slate-600 lg:mx-0 lg:text-2xl">
+                نفتح لك أبواب التميز في مادة الرياضيات. شروحات مبسطة، تمارين تفاعلية، ومتابعة دقيقة لكل طالب.
+              </p>
+            </Reveal>
+
+            <Reveal delay={340}>
+              <div className="mt-10 flex flex-wrap items-center justify-center gap-4 lg:justify-start">
+                <a href="https://wa.me/201211143632" target="_blank" rel="noopener noreferrer" className="btn-liquid !px-9 !py-4 text-lg md:text-xl">
+                  <span>تواصل معنا الآن</span>
+                  <svg className="h-6 w-6 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
+                </a>
+                {loggedIn ? (
+                  <a
+                    href="#levels"
+                    onClick={e => {
+                      e.preventDefault();
+                      document.getElementById('levels')?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    className="btn-glass !px-8 !py-4 text-lg"
+                  >
+                    ابدأ المذاكرة ↓
+                  </a>
+                ) : (
+                  <Link to="/login" className="btn-glass !px-8 !py-4 text-lg">
+                    تسجيل الدخول
+                  </Link>
+                )}
+              </div>
+            </Reveal>
+
+            <Reveal delay={460}>
+              <div className="mt-10 flex flex-wrap justify-center gap-3 lg:justify-start">
+                <span className="chip">🎥 فيديوهات</span>
+                <span className="chip">📚 مذكرات PDF</span>
+                <span className="chip">📝 اختبارات</span>
+              </div>
+            </Reveal>
           </div>
 
-          {/* Image Section (5 Columns on Large Screens) */}
-          <div className="lg:col-span-5 relative order-2">
-            <div className="relative mx-auto w-full rounded-[3rem] shadow-2xl overflow-hidden ring-12 ring-white/50 backdrop-blur-sm">
-              <img
-                className="w-full object-cover aspect-video"
-                src={siteSettings.heroImage}
-                alt="Math Learning"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-sky-900/40 via-transparent to-transparent"></div>
-            </div>
-            {/* Floating Element */}
-            <div className="absolute -bottom-6 -right-6 bg-white p-6 rounded-3xl shadow-2xl animate-science-float hidden md:block">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-sky-100 rounded-2xl flex items-center justify-center text-2xl">📐</div>
-                <div>
-                  <div className="text-sm font-bold text-gray-900">دروس تفاعلية</div>
-                  <div className="text-xs text-gray-500">فهم عميق لكل مسألة</div>
+          {/* Visual */}
+          <div className="relative order-2 lg:col-span-5">
+            <Reveal delay={200}>
+              <div className="relative">
+                {/* morphing colour blob behind the glass frame */}
+                <div className="animate-blob absolute -inset-6 -z-10 bg-gradient-to-br from-sky-300/70 via-teal-200/60 to-indigo-300/60 blur-2xl" />
+
+                <div className="glass tilt rounded-[2.75rem] p-3">
+                  <div className="group relative overflow-hidden rounded-[2.1rem]">
+                    <img
+                      className="aspect-video w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-110"
+                      src={siteSettings.heroImage}
+                      alt="الأستاذ عمرو محسن - Easy Maths"
+                      width={1600}
+                      height={900}
+                      fetchPriority="high"
+                      decoding="async"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-sky-900/30 via-transparent to-white/10" />
+                    {/* moving sheen */}
+                    <div className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/40 to-transparent transition-all duration-1000 group-hover:left-[130%]" />
+                  </div>
+                </div>
+
+                {/* floating glass cards */}
+                <div className="glass animate-science-float absolute -bottom-8 -left-4 hidden rounded-3xl p-4 md:block lg:-left-8">
+                  <div className="flex items-center gap-3">
+                    <div className="icon-tile h-12 w-12 text-2xl" style={{ ['--tile-a' as any]: '#38bdf8', ['--tile-b' as any]: '#6366f1' }}>📐</div>
+                    <div className="text-right">
+                      <div className="text-sm font-black text-slate-800">دروس تفاعلية</div>
+                      <div className="text-xs text-slate-500">فهم عميق لكل مسألة</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="glass animate-science-sway absolute -right-4 -top-8 hidden rounded-3xl p-4 md:block lg:-right-6" style={{ animationDelay: '1.5s' }}>
+                  <div className="flex items-center gap-3">
+                    <div className="icon-tile h-12 w-12 text-2xl" style={{ ['--tile-a' as any]: '#fbbf24', ['--tile-b' as any]: '#f97316', ['--tile-shadow' as any]: 'rgba(245,158,11,.6)' }}>⭐</div>
+                    <div className="text-right">
+                      <div className="text-sm font-black text-slate-800">متابعة دقيقة</div>
+                      <div className="text-xs text-slate-500">لكل طالب على حدة</div>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
+            </Reveal>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 

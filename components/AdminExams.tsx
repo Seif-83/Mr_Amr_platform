@@ -1,20 +1,33 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { compressImage } from '../assetStore';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useExamStore } from '../useExamStore';
 import { useContentStore } from '../useContentStore';
 import { PrepLevel } from '../types';
 
 const AdminExams: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { exams, createExam, updateExam, deleteExam } = useExamStore();
   const { levels } = useContentStore();
+  const requestedLevel = searchParams.get('level') as PrepLevel | null;
+  const validRequestedLevel = requestedLevel && ['1st-prep', '2nd-prep', '3rd-prep'].includes(requestedLevel)
+    ? requestedLevel
+    : '1st-prep';
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [levelId, setLevelId] = useState<PrepLevel>('1st-prep');
+  const [levelId, setLevelId] = useState<PrepLevel>(validRequestedLevel);
   const [timeLimit, setTimeLimit] = useState<number | null>(null);
   const [questions, setQuestions] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
+  const [publishNow, setPublishNow] = useState(true);
+
+  useEffect(() => {
+    if (sessionStorage.getItem('admin_authenticated') !== 'true') {
+      navigate('/admin-login');
+    }
+  }, [navigate]);
 
   const genId = () => `q-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
@@ -56,10 +69,10 @@ const AdminExams: React.FC = () => {
           points: q.points
         })),
         timeLimitMinutes: timeLimit,
-        published: false
+        published: publishNow
       });
       setTitle(''); setDescription(''); setQuestions([]);
-      alert('تم إنشاء الاختبار');
+      alert(publishNow ? 'تم إنشاء الاختبار ونشره للطلاب' : 'تم إنشاء الاختبار كمسودة');
     } catch (err) {
       console.error(err);
       alert('فشل إنشاء الاختبار');
@@ -68,7 +81,7 @@ const AdminExams: React.FC = () => {
 
   return (
     <div className="min-h-screen pb-20 relative z-10">
-      <div className="science-gradient pt-28 pb-20 text-white text-center px-4">
+      <div className="page-banner pt-16 pb-28 text-white text-center px-4">
         <h1 className="text-4xl md:text-5xl font-extrabold mb-3">إدارة الاختبارات</h1>
         <p className="text-sky-100 text-xl">أنشئ اختبارات لتتبع مستوى الطلاب</p>
         <button onClick={() => navigate(-1)} className="mt-8 inline-block bg-white/10 hover:bg-white/20 px-6 py-2 rounded-full transition-all">
@@ -86,6 +99,10 @@ const AdminExams: React.FC = () => {
             </select>
             <input type="number" min={1} className="p-3 rounded-xl border" placeholder="زمن الاختبار (دقائق)" value={timeLimit ?? ''} onChange={e=>setTimeLimit(e.target.value ? Number(e.target.value) : null)} />
             <input className="p-3 rounded-xl border col-span-2" placeholder="وصف الاختبار (اختياري)" value={description} onChange={e=>setDescription(e.target.value)} />
+            <label className="col-span-2 flex items-center gap-3 rounded-xl border bg-white p-3">
+              <input type="checkbox" checked={publishNow} onChange={e => setPublishNow(e.target.checked)} />
+              <span className="font-bold text-gray-700">نشر الاختبار للطلاب فور الإنشاء</span>
+            </label>
           </div>
 
           <div className="mt-6">
@@ -125,7 +142,8 @@ const AdminExams: React.FC = () => {
                           const reader = new FileReader();
                           reader.onload = (ev) => {
                             const dataUrl = ev.target?.result as string;
-                            updateQuestion(q.id, { promptImageUrl: dataUrl });
+                            // shrink before saving so exams load fast for students
+                            compressImage(dataUrl, 1100, 0.8).then(small => updateQuestion(q.id, { promptImageUrl: small }));
                           };
                           reader.readAsDataURL(file);
                         }

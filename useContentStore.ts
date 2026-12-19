@@ -1,131 +1,263 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useSyncExternalStore } from 'react';
 import { ref, onValue, set } from 'firebase/database';
 import { db } from './firebase';
-import { DB_PATH_SETTINGS } from './constants';
+import { DB_PATH_SETTINGS, PREP_LEVELS_DATA, DEFAULT_SITE_SETTINGS } from './constants';
 import { PrepData, Lesson, SiteSettings, PrepLevel } from './types';
-import { PREP_LEVELS_DATA, DEFAULT_SITE_SETTINGS } from './constants';
+import {
+    externalizeLesson,
+    collectAssetIds,
+    deleteAssets,
+    compressImage,
+    isDataUrl,
+} from './assetStore';
 
 const DB_PATH = 'platform_content';
 
-export function useContentStore() {
-    const [levels, setLevels] = useState<PrepData[]>(PREP_LEVELS_DATA);
-    const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
-    const [isLoading, setIsLoading] = useState(true);
+/* ------------------------------------------------------------------ */
+/* One shared store for the whole app                                  */
+/* (before: every component opened its own listener + parsed the data) */
+/* ------------------------------------------------------------------ */
 
-    // Listen for real-time updates from Firebase
-    useEffect(() => {
-        // Failsafe: stop loading after 5 seconds even if Firebase hangs
-        const timer = setTimeout(() => {
-            console.warn('useContentStore: Loading timed out after 5s');
-            setIsLoading(false);
-        }, 5000);
+interface ContentState {
+    levels: PrepData[];
+    siteSettings: SiteSettings;
+    isLoading: boolean;
+    /** bytes of base64 still sitting inside the content tree (0 = optimised) */
+    heavyBytes: number;
+}
 
-        console.log('useContentStore: Starting Firebase listener for path:', DB_PATH);
-        const dbRef = ref(db, DB_PATH);
+let state: ContentState = {
+    levels: PREP_LEVELS_DATA,
+    siteSettings: DEFAULT_SITE_SETTINGS,
+    isLoading: true,
+    heavyBytes: 0,
+};
+let levelKeys: string[] = [];
+let started = false;
+const listeners = new Set<() => void>();
 
-        const unsubscribe = onValue(dbRef, (snapshot) => {
-            console.log('useContentStore: Received snapshot, exists:', snapshot.exists());
+function emit(patch: Partial<ContentState>) {
+    state = { ...state, ...patch };
+    listeners.forEach(l => l());
+}
+
+const toArray = <T,>(v: unknown): T[] =>
+    Array.isArray(v) ? (v.filter(Boolean) as T[]) : v && typeof v === 'object' ? (Object.values(v).filter(Boolean) as T[]) : [];
+
+function normalizeLesson(l: any): Lesson {
+    return {
+        ...l,
+        videos: l.videos ? toArray(l.videos) : l.videos,
+        pdfFiles: l.pdfFiles ? toArray(l.pdfFiles) : l.pdfFiles,
+        codes: l.codes ? toArray(l.codes) : l.codes,
+    };
+}
+
+function measureHeavy(levels: PrepData[], settings: SiteSettings): number {
+    let total = 0;
+    const scan = (v: unknown) => {
+        if (typeof v === 'string') {
+            if (v.startsWith('data:')) total += v.length;
+        } else if (Array.isArray(v)) v.forEach(scan);
+        else if (v && typeof v === 'object') Object.values(v).forEach(scan);
+    };
+    scan(levels);
+    scan(settings);
+    return total;
+}
+
+function start() {
+    if (started) return;
+    started = true;
+
+    // Failsafe: stop showing the loader after 5s even if Firebase is slow
+    const timer = setTimeout(() => emit({ isLoading: false }), 5000);
+
+    const dbRef = ref(db, DB_PATH);
+    onValue(
+        dbRef,
+        snapshot => {
+            clearTimeout(timer);
             if (snapshot.exists()) {
-                const data = snapshot.val() as PrepData[];
-                const rawLevels = (Array.isArray(data) ? data : Object.values(data)) as PrepData[];
-                const validated = rawLevels.map(level => {
+                const data = snapshot.val();
+                const entries: [string, any][] = Array.isArray(data)
+                    ? data.map((v, i) => [String(i), v] as [string, any]).filter(([, v]) => v)
+                    : Object.entries(data);
+                levelKeys = entries.map(([k]) => k);
+                const levels = entries.map(([, level]) => {
                     const defaultLevel = PREP_LEVELS_DATA.find(item => item.id === level.id);
-                    const normalizedImage = level.image?.replace('/sections/', 'sections/').replace(/sections\/(1st|2nd|3rd)\.png$/, 'sections/$1.jpeg');
+                    const normalizedImage = level.image
+                        ?.replace('/sections/', 'sections/')
+                        .replace(/sections\/(1st|2nd|3rd)\.png$/, 'sections/$1.jpeg');
                     return {
                         ...level,
                         image: normalizedImage || defaultLevel?.image || level.image,
-                        lessons: level.lessons || []
-                    };
+                        lessons: toArray<any>(level.lessons).map(normalizeLesson),
+                    } as PrepData;
                 });
-                setLevels(validated);
+                emit({ levels, isLoading: false, heavyBytes: measureHeavy(levels, state.siteSettings) });
             } else {
-                console.log('useContentStore: No data found, seeding defaults...');
-                set(dbRef, PREP_LEVELS_DATA);
-                setLevels(PREP_LEVELS_DATA);
+                levelKeys = PREP_LEVELS_DATA.map((_, i) => String(i));
+                set(dbRef, PREP_LEVELS_DATA).catch(() => undefined);
+                emit({ levels: PREP_LEVELS_DATA, isLoading: false });
             }
-            setIsLoading(false);
-        }, (error) => {
+        },
+        error => {
             console.error('useContentStore: Firebase read error:', error);
-            setLevels(PREP_LEVELS_DATA);
-            setIsLoading(false);
-        });
-
-        // Listen for site settings
-        const settingsRef = ref(db, DB_PATH_SETTINGS);
-        const unsubscribeSettings = onValue(settingsRef, (snapshot) => {
-            if (snapshot.exists()) {
-                setSiteSettings(snapshot.val());
-            } else {
-                set(settingsRef, DEFAULT_SITE_SETTINGS);
-                setSiteSettings(DEFAULT_SITE_SETTINGS);
-            }
-        });
-
-        return () => {
-            unsubscribe();
-            unsubscribeSettings();
             clearTimeout(timer);
-        };
-    }, []);
+            emit({ levels: PREP_LEVELS_DATA, isLoading: false });
+        }
+    );
 
-    const addLesson = useCallback((levelId: string, lesson: Lesson) => {
-        const updated = levels.map(level =>
-            level.id === levelId
-                ? { ...level, lessons: [...level.lessons, lesson] }
-                : level
-        );
-        set(ref(db, DB_PATH), updated);
-    }, [levels]);
+    const settingsRef = ref(db, DB_PATH_SETTINGS);
+    onValue(settingsRef, snapshot => {
+        if (snapshot.exists()) {
+            const siteSettings = snapshot.val();
+            emit({ siteSettings, heavyBytes: measureHeavy(state.levels, siteSettings) });
+        } else {
+            set(settingsRef, DEFAULT_SITE_SETTINGS).catch(() => undefined);
+            emit({ siteSettings: DEFAULT_SITE_SETTINGS });
+        }
+    });
+}
 
-    const removeLesson = useCallback((levelId: string, lessonId: string) => {
-        const updated = levels.map(level =>
-            level.id === levelId
-                ? { ...level, lessons: level.lessons.filter(l => l.id !== lessonId) }
-                : level
-        );
-        set(ref(db, DB_PATH), updated);
-    }, [levels]);
-
-    const updateLesson = useCallback((levelId: string, lessonId: string, data: Partial<Lesson>) => {
-        const updated = levels.map(level =>
-            level.id === levelId
-                ? {
-                    ...level,
-                    lessons: level.lessons.map(l =>
-                        l.id === lessonId ? { ...l, ...data } : l
-                    ),
-                }
-                : level
-        );
-        set(ref(db, DB_PATH), updated);
-    }, [levels]);
-
-    const resetToDefaults = useCallback(() => {
-        set(ref(db, DB_PATH), PREP_LEVELS_DATA);
-        set(ref(db, DB_PATH_SETTINGS), DEFAULT_SITE_SETTINGS);
-    }, []);
-
-    const updateLevelImage = useCallback((levelId: PrepLevel, imageUrl: string) => {
-        const updated = levels.map(level =>
-            level.id === levelId ? { ...level, image: imageUrl } : level
-        );
-        set(ref(db, DB_PATH), updated);
-    }, [levels]);
-
-    const updateSiteSettings = useCallback((settings: Partial<SiteSettings>) => {
-        const updated = { ...siteSettings, ...settings };
-        set(ref(db, DB_PATH_SETTINGS), updated);
-    }, [siteSettings]);
-
-    return {
-        levels,
-        siteSettings,
-        isLoading,
-        addLesson,
-        removeLesson,
-        updateLesson,
-        resetToDefaults,
-        updateLevelImage,
-        updateSiteSettings
+function subscribe(cb: () => void) {
+    listeners.add(cb);
+    start();
+    return () => {
+        listeners.delete(cb);
     };
+}
+const getSnapshot = () => state;
+
+/* ------------------------------------------------------------------ */
+/* Writes – only the part that changed is sent (never the whole tree)  */
+/* ------------------------------------------------------------------ */
+
+const clean = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+
+function levelKeyFor(levelId: string): string {
+    const idx = state.levels.findIndex(l => l.id === levelId);
+    if (idx === -1) throw new Error('Level not found');
+    return levelKeys[idx] ?? String(idx);
+}
+
+function writeLessons(levelId: string, lessons: Lesson[]) {
+    return set(ref(db, `${DB_PATH}/${levelKeyFor(levelId)}/lessons`), clean(lessons));
+}
+
+async function addLesson(levelId: string, lesson: Lesson) {
+    const light = await externalizeLesson(lesson);
+    const level = state.levels.find(l => l.id === levelId);
+    await writeLessons(levelId, [...(level?.lessons ?? []), light]);
+}
+
+async function removeLesson(levelId: string, lessonId: string) {
+    const level = state.levels.find(l => l.id === levelId);
+    const target = level?.lessons.find(l => l.id === lessonId);
+    await writeLessons(levelId, (level?.lessons ?? []).filter(l => l.id !== lessonId));
+    if (target) deleteAssets(collectAssetIds(target));
+}
+
+async function updateLesson(levelId: string, lessonId: string, data: Partial<Lesson>) {
+    const level = state.levels.find(l => l.id === levelId);
+    const existing = level?.lessons.find(l => l.id === lessonId);
+    const light = await externalizeLesson(data);
+    await writeLessons(
+        levelId,
+        (level?.lessons ?? []).map(l => (l.id === lessonId ? { ...l, ...light } : l))
+    );
+    // delete files that are no longer referenced
+    if (existing) {
+        const keep = collectAssetIds({ ...existing, ...light });
+        const orphans = [...collectAssetIds(existing)].filter(id => !keep.has(id));
+        if (orphans.length) deleteAssets(orphans);
+    }
+}
+
+async function updateLevelImage(levelId: PrepLevel, imageUrl: string) {
+    const img = isDataUrl(imageUrl) ? await compressImage(imageUrl, 1000, 0.8) : imageUrl;
+    await set(ref(db, `${DB_PATH}/${levelKeyFor(levelId)}/image`), img);
+}
+
+async function updateSiteSettings(settings: Partial<SiteSettings>) {
+    const next = { ...state.siteSettings, ...settings };
+    if (isDataUrl(next.heroImage)) next.heroImage = await compressImage(next.heroImage, 1400, 0.8);
+    await set(ref(db, DB_PATH_SETTINGS), next);
+}
+
+function resetToDefaults() {
+    set(ref(db, DB_PATH), PREP_LEVELS_DATA);
+    set(ref(db, DB_PATH_SETTINGS), DEFAULT_SITE_SETTINGS);
+}
+
+export interface MigrationReport {
+    files: number;
+    images: number;
+    bytesBefore: number;
+    bytesAfter: number;
+}
+
+/**
+ * One-click optimisation for content that was uploaded the old way.
+ * Moves every inline PDF/video into `lesson_assets`, shrinks covers & images.
+ * Nothing is deleted until the new light version has been written successfully.
+ */
+async function optimizeContent(onProgress?: (msg: string) => void): Promise<MigrationReport> {
+    const bytesBefore = state.heavyBytes;
+    let files = 0;
+    let images = 0;
+    const countFiles = (l: Lesson) =>
+        [l.pdfUrl, l.videoUrl, ...(l.pdfFiles ?? []).map(p => p.pdfUrl), ...(l.videos ?? []).map(v => v.videoUrl)].filter(
+            u => isDataUrl(u) && !u!.startsWith('data:image/')
+        ).length;
+
+    for (const level of state.levels) {
+        const lessons: Lesson[] = [];
+        let changed = false;
+        for (const lesson of level.lessons) {
+            const heavy = countFiles(lesson) > 0 || (lesson.coverImage && isDataUrl(lesson.coverImage) && lesson.coverImage.length > 120_000);
+            if (!heavy) {
+                lessons.push(lesson);
+                continue;
+            }
+            onProgress?.(`جاري تحسين: ${lesson.title}`);
+            files += new Set(
+                [lesson.pdfUrl, lesson.videoUrl, ...(lesson.pdfFiles ?? []).map(p => p.pdfUrl), ...(lesson.videos ?? []).map(v => v.videoUrl)].filter(
+                    u => isDataUrl(u) && !u!.startsWith('data:image/')
+                )
+            ).size;
+            if (lesson.coverImage && isDataUrl(lesson.coverImage) && lesson.coverImage.length > 120_000) images++;
+            lessons.push(await externalizeLesson(lesson));
+            changed = true;
+        }
+        if (changed) await writeLessons(level.id, lessons);
+
+        if (isDataUrl(level.image) && level.image.length > 200_000) {
+            onProgress?.(`تصغير صورة ${level.titleAr}`);
+            await updateLevelImage(level.id, level.image);
+            images++;
+        }
+    }
+    if (isDataUrl(state.siteSettings.heroImage) && state.siteSettings.heroImage.length > 200_000) {
+        onProgress?.('تصغير صورة الصفحة الرئيسية');
+        await updateSiteSettings({});
+        images++;
+    }
+    return { files, images, bytesBefore, bytesAfter: 0 };
+}
+
+const actions = {
+    addLesson,
+    removeLesson,
+    updateLesson,
+    resetToDefaults,
+    updateLevelImage,
+    updateSiteSettings,
+    optimizeContent,
+};
+
+export function useContentStore() {
+    const snap = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+    return { ...snap, ...actions };
 }

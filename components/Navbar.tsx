@@ -1,13 +1,15 @@
-
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useContentStore } from '../useContentStore';
 import { useStudentStore } from '../useStudentStore';
 
 const Navbar: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [, force] = useState(0);
   const navigate = useNavigate();
+  const location = useLocation(); // re-render on every route change so the session state is fresh
   const isStudentLoggedIn = sessionStorage.getItem('student_logged_in') === 'true';
   const isAdminLoggedIn = sessionStorage.getItem('admin_authenticated') === 'true';
   const studentName = sessionStorage.getItem('student_name') || '';
@@ -16,8 +18,30 @@ const Navbar: React.FC = () => {
   const { updateStudent } = useStudentStore();
 
   useEffect(() => {
-    if (!isMenuOpen) return;
+    const onScroll = () => setScrolled(window.scrollY > 16);
+    const onSession = () => force(n => n + 1);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('student-session-changed', onSession);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('student-session-changed', onSession);
+    };
+  }, []);
 
+  useEffect(() => {
+    if (isStudentLoggedIn && isAdminLoggedIn) {
+      sessionStorage.removeItem('admin_authenticated');
+      force(n => n + 1);
+    }
+  }, [isStudentLoggedIn, isAdminLoggedIn]);
+
+  useEffect(() => {
+    setIsMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
@@ -47,203 +71,169 @@ const Navbar: React.FC = () => {
     window.location.reload();
   };
 
-  const handleScrollToLevels = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    e.preventDefault();
-    setIsMenuOpen(false);
-    const element = document.getElementById('levels');
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
+  const changeLevel = async (newLevel: string) => {
+    sessionStorage.setItem('student_level', newLevel);
+    const sid = sessionStorage.getItem('student_id');
+    if (sid) {
+      try {
+        await updateStudent(sid, { level: newLevel });
+      } catch (err) {
+        console.error('Failed to update student level', err);
+      }
     }
+    // refresh to apply new level everywhere
+    window.location.reload();
   };
 
   return (
-    <nav className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-gray-100">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between h-16 items-center">
-
-
-          <div className="hidden md:flex items-center space-x-reverse space-x-6">
-            <Link to="/" className="text-gray-600 hover:text-sky-600 font-medium transition-colors">الرئيسية</Link>
-            {isAdminLoggedIn ? null : isStudentLoggedIn ? (
-              <div className="flex items-center gap-3">
-                <a
-                  href="https://ipn.eg/S/amrmohsenhassanaly/instapay/21x3Xu"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="bg-gradient-to-r from-green-500 to-emerald-500 text-white px-4 py-2 rounded-full font-bold text-sm hover:shadow-lg hover:shadow-green-500/30 transition-all flex items-center gap-2"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2 10m10 0l2-10m0 0h2.4M17 7l-2 10" /></svg>
-                  وسيلة دفع
-                </a>
-                <span className="text-sky-600 font-bold text-sm flex items-center gap-1">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
-                  {studentName}
-                </span>
-                <select
-                  value={studentLevel}
-                  onChange={async e => {
-                    const newLevel = e.target.value;
-                    sessionStorage.setItem('student_level', newLevel);
-                    const sid = sessionStorage.getItem('student_id');
-                    if (sid) {
-                      try {
-                        await updateStudent(sid, { level: newLevel });
-                      } catch (err) {
-                        console.error('Failed to update student level', err);
-                      }
-                    }
-                    // refresh to apply new level everywhere
-                    window.location.reload();
-                  }}
-                  className="p-1 rounded text-sm border ml-2"
-                >
-                  {levels.map(l => (
-                    <option key={l.id} value={l.id}>{l.titleAr}</option>
-                  ))}
-                </select>
-                <button
-                  onClick={handleStudentLogout}
-                  className="text-gray-400 hover:text-red-500 text-sm font-medium transition-colors"
-                >
-                  خروج
-                </button>
-              </div>
-            ) : (
-              <Link to="/login" className="bg-gradient-to-r from-sky-500 to-teal-400 text-white px-5 py-2 rounded-full font-bold text-sm hover:shadow-lg hover:shadow-sky-500/30 transition-all">
-                تسجيل الدخول
-              </Link>
-            )}
-            {/* Removed Admin Control Panel link per request */}
-          </div>
-
-          <div className="md:hidden">
-            <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="text-gray-500 hover:text-gray-700 p-2 transition-transform duration-300" style={{ transform: isMenuOpen ? 'rotate(90deg)' : 'rotate(0deg)' }}>
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Mobile Menu with smooth animation */}
-      {/* Mobile Menu Overlay & Drawer - Portalled to body to match viewport height */}
-      {isMenuOpen && createPortal(
-        <div className="fixed inset-0 z-[100]">
-          {/* Backdrop */}
-          <div
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity animate-fade-in"
-            onClick={() => setIsMenuOpen(false)}
-          ></div>
-
-          {/* Drawer - Slides from Right to Left */}
-          <div
-            className="absolute top-0 right-0 bottom-0 w-3/4 max-w-xs bg-white shadow-2xl flex flex-col animate-slide-in-right overflow-hidden"
+    <nav className="sticky top-0 z-50 px-3 pt-3 md:px-6">
+      <div
+        className={`glass glass-pill mx-auto flex max-w-6xl items-center justify-between px-4 transition-all duration-500 md:px-6 ${scrolled ? 'h-14 shadow-2xl' : 'h-16'}`}
+      >
+        {/* Brand */}
+        <Link to="/" className="group relative z-10 flex items-center gap-3">
+          <span
+            className="icon-tile h-10 w-10 rounded-2xl font-black transition-transform duration-500 group-hover:rotate-[360deg]"
+            style={{ ['--tile-a' as any]: '#0284c7', ['--tile-b' as any]: '#14b8a6' }}
           >
-            {/* Drawer Header */}
-            <div className="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
-              <span className="font-bold text-gray-900">القائمة</span>
-              <button onClick={() => setIsMenuOpen(false)} className="p-2 text-gray-500 hover:text-red-500 transition-colors">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
+            <span className="relative text-2xl leading-none" style={{ fontFamily: 'Outfit, serif' }}>π</span>
+          </span>
+          <span className="hidden text-lg font-black text-slate-800 sm:block">
+            الأستاذ <span className="text-gradient">عمرو محسن</span>
+          </span>
+        </Link>
+
+        {/* Desktop */}
+        <div className="relative z-10 hidden items-center gap-4 md:flex">
+          <Link to="/" className="rounded-full px-4 py-2 font-bold text-slate-600 transition-colors hover:bg-white/60 hover:text-sky-600">
+            الرئيسية
+          </Link>
+          {isAdminLoggedIn ? (
+            <div className="flex items-center gap-3">
+              <Link to="/admin" className="btn-liquid btn-liquid-green !px-5 !py-2 text-sm">
+                لوحة التحكم
+              </Link>
+              <button onClick={handleAdminLogout} className="rounded-full px-3 py-1.5 text-sm font-bold text-red-500 transition-colors hover:bg-red-50">
+                تسجيل الخروج
               </button>
             </div>
-
-            {/* Drawer Links - vertically scrollable if needed */}
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 px-4 space-y-2" style={{ WebkitOverflowScrolling: 'touch' }}>
-              <Link to="/" onClick={() => setIsMenuOpen(false)} className="block text-right text-lg font-medium text-gray-700 hover:text-sky-600 py-3 px-4 rounded-xl hover:bg-sky-50 transition-all border-b border-gray-50">
-                الرئيسية 🏠
-              </Link>
-
-              {isAdminLoggedIn ? (
-                <div className="bg-sky-50 rounded-2xl p-4 mt-2 space-y-2">
-                  <button
-                    onClick={handleAdminReset}
-                    className="w-full py-3 px-4 rounded-xl bg-white text-gray-700 font-bold text-right hover:bg-sky-100 transition-all"
-                  >
-                    🔄 استعادة
-                  </button>
-                  <Link
-                    to="/admin/students"
-                    onClick={() => setIsMenuOpen(false)}
-                    className="block w-full py-3 px-4 rounded-xl bg-white text-gray-700 font-bold text-right hover:bg-sky-100 transition-all"
-                  >
-                    👥 الطلاب
-                  </Link>
-                  <Link
-                    to="/admin/exams"
-                    onClick={() => setIsMenuOpen(false)}
-                    className="block w-full py-3 px-4 rounded-xl bg-white text-gray-700 font-bold text-right hover:bg-sky-100 transition-all"
-                  >
-                    📝 اختبارات
-                  </Link>
-                  <Link
-                    to="/admin/exam-results"
-                    onClick={() => setIsMenuOpen(false)}
-                    className="block w-full py-3 px-4 rounded-xl bg-white text-gray-700 font-bold text-right hover:bg-sky-100 transition-all"
-                  >
-                    📊 النتائج
-                  </Link>
-                  <button
-                    onClick={handleAdminLogout}
-                    className="w-full py-3 px-4 rounded-xl bg-red-500 text-white font-bold text-right hover:bg-red-600 transition-all"
-                  >
-                    🚪 خروج
-                  </button>
-                </div>
-              ) : isStudentLoggedIn ? (
-                <div className="bg-sky-50 rounded-2xl p-4 mt-2">
-                  <div className="text-right mb-3">
-                    <span className="text-xs text-gray-500 block mb-1">مرحباً بك</span>
-                    <span className="text-sky-700 font-bold text-lg">{studentName} 🎓</span>
-                  </div>
-                  <div className="mb-3 text-right">
-                    <label className="text-xs text-gray-500">المرحلة:</label>
-                    <select
-                      value={studentLevel}
-                      onChange={async e => {
-                        const newLevel = e.target.value;
-                        sessionStorage.setItem('student_level', newLevel);
-                        const sid = sessionStorage.getItem('student_id');
-                        if (sid) {
-                          try {
-                            await updateStudent(sid, { level: newLevel });
-                          } catch (err) {
-                            console.error('Failed to update student level', err);
-                          }
-                        }
-                        window.location.reload();
-                      }}
-                      className="w-full mt-2 p-2 rounded border"
-                    >
-                      {levels.map(l => <option key={l.id} value={l.id}>{l.titleAr}</option>)}
-                    </select>
-                  </div>
-                  <a
-                    href="https://ipn.eg/S/amrmohsenhassanaly/instapay/21x3Xu"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => setIsMenuOpen(false)}
-                    className="block w-full py-2 mb-3 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-xl text-sm font-bold shadow-lg hover:shadow-xl transition-all text-center"
-                  >
-                    💳 وسيلة الدفع
-                  </a>
-                  <button
-                    onClick={handleStudentLogout}
-                    className="w-full py-2 bg-white text-red-500 border border-red-100 rounded-xl text-sm font-bold shadow-sm hover:bg-red-50 transition-all"
-                  >
-                    تسجيل الخروج
-                  </button>
-                </div>
-              ) : (
-                <Link to="/login" onClick={() => setIsMenuOpen(false)} className="block text-center text-lg font-bold text-white py-3 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-teal-400 shadow-lg shadow-sky-500/20 mt-4 transition-transform active:scale-95">
-                  تسجيل الدخول 👨‍🎓
-                </Link>
-              )}
-
-              {/* Removed Admin Control Panel link per request */}
+          ) : isStudentLoggedIn ? (
+            <div className="flex items-center gap-3">
+              <a
+                href="https://ipn.eg/S/amrmohsenhassanaly/instapay/21x3Xu"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-liquid btn-liquid-green !gap-2 !px-4 !py-2 text-sm"
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2 10m10 0l2-10m0 0h2.4M17 7l-2 10" /></svg>
+                وسيلة دفع
+              </a>
+              <span className="chip">
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                {studentName}
+              </span>
+              <select
+                value={studentLevel}
+                onChange={e => changeLevel(e.target.value)}
+                className="input-glass !w-auto cursor-pointer !rounded-xl !px-3 !py-1.5 text-sm font-bold"
+              >
+                {levels.map(l => (
+                  <option key={l.id} value={l.id}>{l.titleAr}</option>
+                ))}
+              </select>
+              <button onClick={handleStudentLogout} className="rounded-full px-3 py-1.5 text-sm font-bold text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500">
+                خروج
+              </button>
             </div>
-          </div>
-        </div>,
-        document.body
-      )}
+          ) : (
+            <Link to="/login" className="btn-liquid !px-6 !py-2 text-sm">
+              تسجيل الدخول
+            </Link>
+          )}
+        </div>
+
+        {/* Mobile burger */}
+        <button
+          onClick={() => setIsMenuOpen(true)}
+          aria-label="القائمة"
+          className="relative z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/60 text-slate-600 shadow-[inset_0_1px_1px_#fff] transition-transform active:scale-90 md:hidden"
+        >
+          <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16m-7 6h7" /></svg>
+        </button>
+      </div>
+
+      {/* Mobile drawer (portalled so it covers the full viewport) */}
+      {isMenuOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-[100]">
+            <div className="absolute inset-0 animate-fade-in bg-slate-900/40 backdrop-blur-sm" onClick={() => setIsMenuOpen(false)} />
+
+            <div className="glass glass-strong animate-slide-in-right absolute bottom-3 right-3 top-3 flex w-3/4 max-w-xs flex-col overflow-hidden rounded-[2rem]">
+              <div className="relative z-10 flex items-center justify-between border-b border-white/60 p-4">
+                <span className="text-lg font-black text-slate-800">القائمة</span>
+                <button onClick={() => setIsMenuOpen(false)} className="flex h-10 w-10 items-center justify-center rounded-full bg-white/60 text-slate-500 transition-colors hover:text-red-500">
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+              </div>
+
+              <div className="relative z-10 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4" style={{ WebkitOverflowScrolling: 'touch' }}>
+                <Link to="/" onClick={() => setIsMenuOpen(false)} className="block rounded-2xl bg-white/60 px-4 py-3 text-right text-lg font-bold text-slate-700 shadow-[inset_0_1px_1px_#fff] transition-all hover:bg-white/90 hover:text-sky-600">
+                  الرئيسية 🏠
+                </Link>
+
+                {isAdminLoggedIn ? (
+                  <div className="space-y-2 rounded-3xl bg-white/40 p-3">
+                    {[
+                      { label: '👥 الطلاب', to: '/admin/students' },
+                      { label: '📝 اختبارات', to: '/admin/exams' },
+                      { label: '📊 النتائج', to: '/admin/exam-results' },
+                    ].map(item => (
+                      <Link key={item.to} to={item.to} onClick={() => setIsMenuOpen(false)} className="block w-full rounded-2xl bg-white/70 px-4 py-3 text-right font-bold text-slate-700 transition-all hover:bg-white">
+                        {item.label}
+                      </Link>
+                    ))}
+                    <button onClick={handleAdminReset} className="w-full rounded-2xl bg-white/70 px-4 py-3 text-right font-bold text-slate-700 transition-all hover:bg-white">
+                      🔄 استعادة
+                    </button>
+                    <button onClick={handleAdminLogout} className="w-full rounded-2xl bg-gradient-to-r from-red-500 to-rose-400 px-4 py-3 text-right font-bold text-white shadow-lg shadow-red-500/25 transition-all active:scale-95">
+                      🚪 خروج
+                    </button>
+                  </div>
+                ) : isStudentLoggedIn ? (
+                  <div className="space-y-3 rounded-3xl bg-white/40 p-4">
+                    <div className="text-right">
+                      <span className="mb-1 block text-xs text-slate-500">مرحباً بك</span>
+                      <span className="text-lg font-black text-sky-700">{studentName} 🎓</span>
+                    </div>
+                    <div className="text-right">
+                      <label className="text-xs text-slate-500">المرحلة:</label>
+                      <select value={studentLevel} onChange={e => changeLevel(e.target.value)} className="input-glass mt-2 !rounded-xl !p-2 font-bold">
+                        {levels.map(l => <option key={l.id} value={l.id}>{l.titleAr}</option>)}
+                      </select>
+                    </div>
+                    <a
+                      href="https://ipn.eg/S/amrmohsenhassanaly/instapay/21x3Xu"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="btn-liquid btn-liquid-green w-full !py-2.5 text-sm"
+                    >
+                      💳 وسيلة الدفع
+                    </a>
+                    <button onClick={handleStudentLogout} className="w-full rounded-full bg-white/80 py-2.5 text-sm font-bold text-red-500 shadow-sm transition-all hover:bg-red-50">
+                      تسجيل الخروج
+                    </button>
+                  </div>
+                ) : (
+                  <Link to="/login" onClick={() => setIsMenuOpen(false)} className="btn-liquid mt-4 w-full !py-3.5 text-lg">
+                    تسجيل الدخول 👨‍🎓
+                  </Link>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </nav>
   );
 };
