@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "منصة الأستاذ عمرو محسن",
   "short_name": "منصة عمرو محسن",
   "description": "منصة الرياضيات للأستاذ عمرو محسن",
@@ -17,10 +18,22 @@
       "purpose": "any"
     },
     {
+      "src": "/icons/platform-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
       "src": "/icons/platform-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/platform-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
