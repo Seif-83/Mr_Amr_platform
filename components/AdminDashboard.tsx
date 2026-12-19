@@ -7,6 +7,12 @@ import { useExamStore } from '../useExamStore';
 import { PrepLevel, Lesson } from '../types';
 import { isUploadedFile } from '../assetStore';
 import { DEFAULT_SITE_SETTINGS, ADMIN_PASSWORD } from '../constants';
+import {
+    isBiometricSupported,
+    hasRegisteredBiometric,
+    registerBiometric,
+    clearBiometric
+} from '../biometricAuth';
 
 const DRIVE_NOTES_FOLDER_URL = 'https://drive.google.com/drive/folders/1XXTvPHiqoZMDEGptB9Ax6M6_LUk32E0H';
 
@@ -51,6 +57,9 @@ const AdminDashboard: React.FC = () => {
     const [showResetConfirm, setShowResetConfirm] = useState(false);
     const [resetPassword, setResetPassword] = useState('');
     const [resetPasswordError, setResetPasswordError] = useState('');
+    const [biometricSupported, setBiometricSupported] = useState(false);
+    const [biometricEnabled, setBiometricEnabled] = useState(() => hasRegisteredBiometric());
+    const [biometricBusy, setBiometricBusy] = useState(false);
     const [successMsg, setSuccessMsg] = useState('');
     const [editingLesson, setEditingLesson] = useState<{ levelId: string; lessonId: string } | null>(null);
     const [showImageSettings, setShowImageSettings] = useState(false);
@@ -96,6 +105,31 @@ const AdminDashboard: React.FC = () => {
         window.addEventListener('open-admin-reset-confirm', openResetConfirmModal);
         return () => window.removeEventListener('open-admin-reset-confirm', openResetConfirmModal);
     }, []);
+
+    useEffect(() => {
+        isBiometricSupported().then(setBiometricSupported);
+    }, []);
+
+    const handleToggleBiometric = async () => {
+        if (biometricBusy) return;
+        if (biometricEnabled) {
+            clearBiometric();
+            setBiometricEnabled(false);
+            showSuccess('تم إلغاء الدخول بالبصمة من هذا الجهاز');
+            return;
+        }
+        setBiometricBusy(true);
+        try {
+            await registerBiometric();
+            setBiometricEnabled(true);
+            showSuccess('تم تفعيل الدخول بالبصمة على هذا الجهاز ✓');
+        } catch (err) {
+            console.error(err);
+            alert('تعذر تفعيل البصمة. تأكد من تفعيل بصمة/قفل الشاشة على هاتفك.');
+        } finally {
+            setBiometricBusy(false);
+        }
+    };
 
     useEffect(() => {
         const anyModalOpen = Boolean(editingLesson || deleteConfirm || codesModalOpen || showResetConfirm);
@@ -469,14 +503,32 @@ const AdminDashboard: React.FC = () => {
                     </button>
                 </div>
 
-                {/* Image Management Section Toggle */}
-                <div className="mt-8">
+                {/* Image Management & Biometric Toggle */}
+                <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                     <button
                         onClick={() => setShowImageSettings(!showImageSettings)}
-                        className="bg-white/20 hover:bg-white/30 backdrop-blur px-6 py-3 rounded-2xl font-bold transition-all flex items-center gap-2 mx-auto border border-white/30"
+                        className="bg-white/20 hover:bg-white/30 backdrop-blur px-6 py-3 rounded-2xl font-bold transition-all flex items-center gap-2 border border-white/30"
                     >
                         🖼️ {showImageSettings ? 'إغلاق إدارة الصور' : 'إدارة صور المنصة'}
                     </button>
+                    {biometricSupported && (
+                        <button
+                            type="button"
+                            onClick={handleToggleBiometric}
+                            disabled={biometricBusy}
+                            className={`px-6 py-3 rounded-2xl font-bold transition-all flex items-center gap-2 border ${
+                                biometricEnabled
+                                    ? 'bg-emerald-500/30 hover:bg-emerald-500/40 border-emerald-300/60'
+                                    : 'bg-white/20 hover:bg-white/30 border-white/30'
+                            }`}
+                        >
+                            {biometricBusy
+                                ? '⏳ جاري التفعيل...'
+                                : biometricEnabled
+                                    ? '🔐 البصمة مفعلة (إلغاء)'
+                                    : '🔐 تفعيل الدخول بالبصمة'}
+                        </button>
+                    )}
                 </div>
 
                 {showImageSettings && (

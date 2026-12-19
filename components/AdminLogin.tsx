@@ -1,13 +1,43 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ADMIN_PASSWORD } from '../constants';
+import {
+    isBiometricSupported,
+    hasRegisteredBiometric,
+    authenticateWithBiometric
+} from '../biometricAuth';
 
 const AdminLogin: React.FC = () => {
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [isShaking, setIsShaking] = useState(false);
+    const [biometricReady, setBiometricReady] = useState(false);
+    const [biometricLoading, setBiometricLoading] = useState(false);
     const navigate = useNavigate();
+
+    useEffect(() => {
+        if (!hasRegisteredBiometric()) return;
+        isBiometricSupported().then(ok => setBiometricReady(ok));
+    }, []);
+
+    const handleBiometricLogin = async () => {
+        setError('');
+        setBiometricLoading(true);
+        try {
+            const ok = await authenticateWithBiometric();
+            if (ok) {
+                sessionStorage.setItem('admin_authenticated', 'true');
+                navigate('/admin');
+            } else {
+                setError('تعذر التحقق من البصمة');
+            }
+        } catch {
+            setError('تم إلغاء التحقق أو فشلت البصمة، أدخل كلمة المرور');
+        } finally {
+            setBiometricLoading(false);
+        }
+    };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -52,6 +82,16 @@ const AdminLogin: React.FC = () => {
                     >
                         دخول
                     </button>
+                    {biometricReady && (
+                        <button
+                            type="button"
+                            onClick={handleBiometricLogin}
+                            disabled={biometricLoading}
+                            className="w-full py-3.5 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-bold text-base transition-all flex items-center justify-center gap-2"
+                        >
+                            {biometricLoading ? '⏳ جاري التحقق...' : '🔐 دخول سريع بالبصمة'}
+                        </button>
+                    )}
                 </form>
             </div>
         </div>

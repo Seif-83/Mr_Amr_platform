@@ -1,13 +1,52 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ADMIN_PASSWORD } from '../constants';
+import {
+    isBiometricSupported,
+    hasRegisteredBiometric,
+    authenticateWithBiometric
+} from '../biometricAuth';
 
 const LoginSelection: React.FC = () => {
     const navigate = useNavigate();
     const [showPasswordInput, setShowPasswordInput] = useState(false);
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
+    const [biometricReady, setBiometricReady] = useState(false);
+    const [biometricLoading, setBiometricLoading] = useState(false);
+
+    useEffect(() => {
+        if (!hasRegisteredBiometric()) return;
+        isBiometricSupported().then(ok => setBiometricReady(ok));
+    }, []);
+
+    const finishTeacherLogin = () => {
+        sessionStorage.removeItem('student_logged_in');
+        sessionStorage.removeItem('student_name');
+        sessionStorage.removeItem('student_phone');
+        sessionStorage.removeItem('student_id');
+        sessionStorage.removeItem('student_level');
+        sessionStorage.setItem('admin_authenticated', 'true');
+        navigate('/admin');
+    };
+
+    const handleBiometricLogin = async () => {
+        setError('');
+        setBiometricLoading(true);
+        try {
+            const ok = await authenticateWithBiometric();
+            if (ok) {
+                finishTeacherLogin();
+            } else {
+                setError('تعذر التحقق من البصمة');
+            }
+        } catch {
+            setError('تم إلغاء التحقق أو فشلت البصمة، أدخل كلمة المرور');
+        } finally {
+            setBiometricLoading(false);
+        }
+    };
 
     const handleTeacherClick = () => {
         setShowPasswordInput(true);
@@ -16,13 +55,7 @@ const LoginSelection: React.FC = () => {
     const handlePasswordSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         if (password === ADMIN_PASSWORD) {
-            sessionStorage.removeItem('student_logged_in');
-            sessionStorage.removeItem('student_name');
-            sessionStorage.removeItem('student_phone');
-            sessionStorage.removeItem('student_id');
-            sessionStorage.removeItem('student_level');
-            sessionStorage.setItem('admin_authenticated', 'true');
-            navigate('/admin');
+            finishTeacherLogin();
         } else {
             setError('كلمة المرور غير صحيحة');
         }
@@ -64,6 +97,16 @@ const LoginSelection: React.FC = () => {
                             >
                                 دخول
                             </button>
+                            {biometricReady && (
+                                <button
+                                    type="button"
+                                    onClick={handleBiometricLogin}
+                                    disabled={biometricLoading}
+                                    className="w-full py-3.5 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-bold text-base transition-all flex items-center justify-center gap-2"
+                                >
+                                    {biometricLoading ? '⏳ جاري التحقق...' : '🔐 دخول سريع بالبصمة'}
+                                </button>
+                            )}
                             <button
                                 type="button"
                                 onClick={() => setShowPasswordInput(false)}
