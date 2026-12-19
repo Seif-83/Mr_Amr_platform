@@ -284,7 +284,14 @@ const AdminDashboard: React.FC = () => {
     };
 
     const handleLogout = () => {
+        sessionStorage.removeItem('student_logged_in');
+        sessionStorage.removeItem('student_name');
+        sessionStorage.removeItem('student_phone');
+        sessionStorage.removeItem('student_id');
+        sessionStorage.removeItem('student_level');
+        localStorage.removeItem('student_phone_persist');
         sessionStorage.removeItem('admin_authenticated');
+        window.dispatchEvent(new Event('student-session-changed'));
         navigate('/');
     };
 
@@ -451,7 +458,7 @@ const AdminDashboard: React.FC = () => {
                                     type="button"
                                     onClick={() => updateSiteSettings({ heroImage: DEFAULT_SITE_SETTINGS.heroImage })
                                         .then(() => showSuccess('تمت استعادة صورة easy math.jpeg ✓'))
-                                        .catch(showError)}
+                                        .catch(err => showError(new Error(`تعذر استعادة الصورة الافتراضية. تحقق من صلاحيات Firebase لمسار site_settings. ${err instanceof Error ? err.message : ''}`)))}
                                     className="mt-2 block w-full text-center py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-sm font-bold transition-colors"
                                 >
                                     استعادة الصورة الافتراضية

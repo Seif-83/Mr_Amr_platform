@@ -50,9 +50,17 @@ const Navbar: React.FC = () => {
   }, [isMenuOpen]);
 
   const handleAdminLogout = () => {
+    sessionStorage.removeItem('student_logged_in');
+    sessionStorage.removeItem('student_name');
+    sessionStorage.removeItem('student_phone');
+    sessionStorage.removeItem('student_id');
+    sessionStorage.removeItem('student_level');
+    localStorage.removeItem('student_phone_persist');
     sessionStorage.removeItem('admin_authenticated');
     setIsMenuOpen(false);
-    navigate('/admin-login');
+    window.dispatchEvent(new Event('student-session-changed'));
+    navigate('/');
+    force(n => n + 1);
   };
 
   const handleAdminReset = () => {
@@ -65,10 +73,13 @@ const Navbar: React.FC = () => {
     sessionStorage.removeItem('student_logged_in');
     sessionStorage.removeItem('student_name');
     sessionStorage.removeItem('student_phone');
+    sessionStorage.removeItem('student_id');
+    sessionStorage.removeItem('student_level');
+    localStorage.removeItem('student_phone_persist');
+    window.dispatchEvent(new Event('student-session-changed'));
     setIsMenuOpen(false);
     navigate('/');
-    // Force re-render
-    window.location.reload();
+    force(n => n + 1);
   };
 
   const changeLevel = async (newLevel: string) => {
