@@ -8,6 +8,8 @@ import { PrepLevel, Lesson } from '../types';
 import { isUploadedFile } from '../assetStore';
 import { DEFAULT_SITE_SETTINGS, ADMIN_PASSWORD } from '../constants';
 
+const DRIVE_NOTES_FOLDER_URL = 'https://drive.google.com/drive/folders/1XXTvPHiqoZMDEGptB9Ax6M6_LUk32E0H';
+
 // Converts any YouTube URL format to embed format
 function convertToEmbedUrl(url: string): string {
     if (!url) return '';
@@ -451,6 +453,14 @@ const AdminDashboard: React.FC = () => {
                     >
                         📊 النتائج
                     </Link>
+                    <a
+                        href={DRIVE_NOTES_FOLDER_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-white/10 hover:bg-white/20 px-3 md:px-5 py-2 rounded-full transition-all text-xs md:text-sm"
+                    >
+                        📁 مجلد المذكرات (Drive)
+                    </a>
                     <button
                         onClick={handleLogout}
                         className="bg-red-500/80 hover:bg-red-500 px-3 md:px-5 py-2 rounded-full transition-all text-xs md:text-sm"
@@ -722,7 +732,17 @@ const AdminDashboard: React.FC = () => {
 
                                     {addMode === 'pdf' && (
                                         <div className="space-y-4">
-                                            <label className="block text-gray-700 font-bold">📚 المذكرات (PDF)</label>
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <label className="block text-gray-700 font-bold">📚 المذكرات (PDF)</label>
+                                                <a
+                                                    href={DRIVE_NOTES_FOLDER_URL}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition-colors"
+                                                >
+                                                    📁 فتح مجلد Drive لرفع المذكرات ↗
+                                                </a>
+                                            </div>
                                             <div className="space-y-4">
                                                 {newPdfs.map((pdf, idx) => (
                                                     <div key={pdf.id} className="bg-white border border-gray-200 rounded-xl p-4 space-y-3 shadow-sm relative">
@@ -1057,7 +1077,17 @@ const AdminDashboard: React.FC = () => {
                             </div>
 
                             <div>
-                                <label className="block text-gray-700 font-bold mb-2">📚 المذكرات (PDF)</label>
+                                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                    <label className="block text-gray-700 font-bold">📚 المذكرات (PDF)</label>
+                                    <a
+                                        href={DRIVE_NOTES_FOLDER_URL}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition-colors"
+                                    >
+                                        📁 فتح مجلد Drive لرفع المذكرات ↗
+                                    </a>
+                                </div>
                                 <div className="space-y-3">
                                     {newPdfs.map((pdf, idx) => (
                                         <div key={pdf.id} className="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-2">
