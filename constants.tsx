@@ -14,7 +14,7 @@ export const VALID_ACCESS_CODES = [
 export const DB_PATH_SETTINGS = 'site_settings';
 
 export const DEFAULT_SITE_SETTINGS = {
-  heroImage: 'sections/easy math.jpeg'
+  heroImage: '/sections/easy math.jpeg'
 };
 
 export const PREP_LEVELS_DATA: PrepData[] = [
