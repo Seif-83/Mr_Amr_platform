@@ -146,16 +146,30 @@ export const PageBanner: React.FC<{
   </div>
 );
 
-/** Centered glass spinner used while pages / chunks load */
-export const GlassLoader: React.FC<{ label?: string }> = ({ label = 'جاري التحميل...' }) => (
-  <div className="relative z-10 flex min-h-[60vh] items-center justify-center">
-    <div className="glass flex flex-col items-center gap-5 rounded-[2rem] px-12 py-10">
-      <div className="relative h-16 w-16">
-        <div className="absolute inset-0 rounded-full border-4 border-sky-200/70" />
-        <div className="absolute inset-0 animate-spin rounded-full border-4 border-transparent border-t-sky-500 border-r-teal-400" />
-        <div className="absolute inset-3 animate-pulse rounded-full bg-gradient-to-br from-sky-400 to-teal-300 opacity-70" />
+/** Full-page skeleton shown while lazy routes / chunks load */
+export const GlassLoader: React.FC<{ label?: string }> = () => (
+  <div className="relative z-10 pb-20" aria-busy="true" aria-label="جاري التحميل">
+    <div className="page-banner px-4 pt-20 pb-36 text-center">
+      <div className="mx-auto h-10 w-64 rounded-2xl bg-white/25 animate-pulse" />
+      <div className="mx-auto mt-4 h-5 w-80 max-w-full rounded-xl bg-white/20 animate-pulse" />
+    </div>
+    <div className="mx-auto -mt-20 max-w-6xl px-4 space-y-6">
+      <div className="glass rounded-3xl p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="skeleton h-12 w-40 rounded-2xl" />
+          <div className="skeleton h-12 w-72 max-w-full rounded-2xl" />
+        </div>
       </div>
-      <p className="font-bold text-slate-600">{label}</p>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+        {[1, 2, 3].map(i => (
+          <div key={i} className="glass rounded-3xl p-6 space-y-4">
+            <div className="skeleton h-36 w-full rounded-2xl" />
+            <div className="skeleton h-6 w-3/4 rounded-xl" />
+            <div className="skeleton h-4 w-full rounded-lg" />
+            <div className="skeleton h-10 w-full rounded-xl" />
+          </div>
+        ))}
+      </div>
     </div>
   </div>
 );

@@ -1,4 +1,4 @@
-import { ref, get, set, remove } from 'firebase/database';
+import { ref, get, set, update } from 'firebase/database';
 import { db } from './firebase';
 import type { Lesson } from './types';
 
@@ -41,9 +41,13 @@ export async function saveAsset(dataUrl: string): Promise<string> {
 }
 
 export async function deleteAssets(ids: Iterable<string>) {
-  await Promise.all(
-    [...ids].map(id => remove(ref(db, `${ASSETS_PATH}/${id}`)).catch(() => undefined))
-  );
+  const idList = [...ids];
+  if (idList.length === 0) return;
+  const updates: Record<string, null> = {};
+  for (const id of idList) {
+    updates[`${ASSETS_PATH}/${id}`] = null;
+  }
+  await update(ref(db), updates).catch(() => undefined);
 }
 
 /** Every asset id a lesson points to */
@@ -79,7 +83,10 @@ export function compressImage(dataUrl: string, maxWidth = 900, quality = 0.78): 
         ctx.fillStyle = '#fff';
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
-        const out = canvas.toDataURL('image/jpeg', quality);
+        let out = canvas.toDataURL('image/webp', quality);
+        if (!out.startsWith('data:image/webp')) {
+          out = canvas.toDataURL('image/jpeg', quality);
+        }
         resolve(out.length < dataUrl.length ? out : dataUrl);
       } catch {
         resolve(dataUrl);

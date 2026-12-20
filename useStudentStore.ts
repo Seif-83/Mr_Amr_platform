@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { ref, onValue, set, push, remove, get, update, query, orderByChild, equalTo } from 'firebase/database';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { ref, set, push, remove, get, update, query, orderByChild, orderByKey, equalTo, limitToLast, endBefore } from 'firebase/database';
 import { db } from './firebase';
 
 export interface Student {
@@ -12,38 +12,137 @@ export interface Student {
 }
 
 const DB_PATH = 'students';
+const DEFAULT_PAGE_SIZE = 20;
 
-export function useStudentStore(options: { autoListen?: boolean } = {}) {
-    const { autoListen = false } = options;
+export function useStudentStore(options: { autoListen?: boolean; pageSize?: number } = {}) {
+    const { autoListen = false, pageSize = DEFAULT_PAGE_SIZE } = options;
     const [students, setStudents] = useState<Student[]>([]);
+    const [totalCount, setTotalCount] = useState<number | null>(null);
     const [isLoading, setIsLoading] = useState(autoListen);
+    const [isLoadingMore, setIsLoadingMore] = useState(false);
+    const [hasMore, setHasMore] = useState(false);
+    const cursorKeyRef = useRef<string | null>(null);
+    const allStudentsCacheRef = useRef<Student[] | null>(null);
 
-    // Listen for real-time updates only if autoListen is true
+    const fetchTotalCount = useCallback(async () => {
+        try {
+            const baseUrl = db.app.options.databaseURL?.replace(/\/$/, '');
+            if (!baseUrl) return;
+            const res = await fetch(`${baseUrl}/${DB_PATH}.json?shallow=true`);
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data && typeof data === 'object') {
+                setTotalCount(Object.keys(data).length);
+            } else {
+                setTotalCount(0);
+            }
+        } catch {
+            // ignore if shallow query is unavailable
+        }
+    }, []);
+
+    const fetchPage = useCallback(async (reset = false) => {
+        if (reset) {
+            setIsLoading(true);
+            cursorKeyRef.current = null;
+        } else {
+            if (!cursorKeyRef.current) return;
+            setIsLoadingMore(true);
+        }
+
+        try {
+            const dbRef = ref(db, DB_PATH);
+            const pageQuery = reset || !cursorKeyRef.current
+                ? query(dbRef, orderByKey(), limitToLast(pageSize + 1))
+                : query(dbRef, orderByKey(), endBefore(cursorKeyRef.current), limitToLast(pageSize + 1));
+
+            const snapshot = await get(pageQuery);
+            if (!snapshot.exists()) {
+                if (reset) setStudents([]);
+                setHasMore(false);
+                return;
+            }
+
+            const entries: [string, any][] = [];
+            snapshot.forEach(childSnap => {
+                if (childSnap.key) {
+                    entries.push([childSnap.key, childSnap.val()]);
+                }
+            });
+
+            const moreAvailable = entries.length > pageSize;
+            const pageEntries = moreAvailable ? entries.slice(entries.length - pageSize) : entries;
+
+            // Oldest key in this batch becomes the cursor for the next page
+            cursorKeyRef.current = pageEntries[0]?.[0] ?? null;
+            setHasMore(moreAvailable);
+
+            // Reverse so newest push-key appears first
+            const list: Student[] = pageEntries
+                .reverse()
+                .map(([key, val]) => ({ ...val, id: key }));
+
+            setStudents(prev => (reset ? list : [...prev, ...list]));
+        } catch (error) {
+            console.error('Firebase student cursor pagination error:', error);
+        } finally {
+            setIsLoading(false);
+            setIsLoadingMore(false);
+        }
+    }, [pageSize]);
+
     useEffect(() => {
         if (!autoListen) return;
+        fetchPage(true);
+        fetchTotalCount();
+    }, [autoListen, fetchPage, fetchTotalCount]);
 
-        const dbRef = ref(db, DB_PATH);
-        const unsubscribe = onValue(dbRef, (snapshot) => {
-            if (snapshot.exists()) {
-                const data = snapshot.val();
-                const studentList: Student[] = Object.keys(data).map(key => ({
-                    ...data[key],
-                    id: key,
-                }));
-                // Sort newest first
-                studentList.sort((a, b) => new Date(b.loginDate).getTime() - new Date(a.loginDate).getTime());
-                setStudents(studentList);
+    const searchAllStudents = useCallback(async (searchText: string, level?: string): Promise<Student[]> => {
+        const qText = searchText.trim();
+        let all = allStudentsCacheRef.current;
+
+        if (!all) {
+            const snap = await get(ref(db, DB_PATH));
+            if (snap.exists()) {
+                const data = snap.val();
+                all = Object.keys(data)
+                    .map(key => ({ ...data[key], id: key }))
+                    .sort((a, b) => new Date(b.loginDate).getTime() - new Date(a.loginDate).getTime());
             } else {
-                setStudents([]);
+                all = [];
             }
-            setIsLoading(false);
-        }, (error) => {
-            console.error('Firebase student read error:', error);
-            setIsLoading(false);
-        });
+            allStudentsCacheRef.current = all;
+            setTotalCount(all.length);
+        }
 
-        return () => unsubscribe();
+        return all.filter(s => {
+            const matchesLevel = !level || level === 'all' || s.level === level;
+            const matchesQuery = !qText || s.name.includes(qText) || s.phone.includes(qText);
+            return matchesLevel && matchesQuery;
+        });
     }, []);
+
+    const fetchByLevel = useCallback(async (level: string): Promise<Student[]> => {
+        const dbRef = ref(db, DB_PATH);
+        try {
+            const levelQuery = query(dbRef, orderByChild('level'), equalTo(level));
+            const snap = await get(levelQuery);
+            if (!snap.exists()) return [];
+            const data = snap.val();
+            return Object.keys(data)
+                .map(key => ({ ...data[key], id: key }))
+                .sort((a, b) => new Date(b.loginDate).getTime() - new Date(a.loginDate).getTime());
+        } catch {
+            return searchAllStudents('', level);
+        }
+    }, [searchAllStudents]);
+
+    const loadMoreStudents = useCallback(() => fetchPage(false), [fetchPage]);
+    const refreshStudents = useCallback(() => {
+        allStudentsCacheRef.current = null;
+        fetchTotalCount();
+        return fetchPage(true);
+    }, [fetchPage, fetchTotalCount]);
 
     const loginByPhone = useCallback(async (phone: string): Promise<Student | null> => {
         console.log('useStudentStore: loginByPhone called for:', phone);
@@ -101,6 +200,11 @@ export function useStudentStore(options: { autoListen?: boolean } = {}) {
 
     const removeStudent = useCallback(async (studentId: string) => {
         await remove(ref(db, `${DB_PATH}/${studentId}`));
+        setStudents(prev => prev.filter(s => s.id !== studentId));
+        if (allStudentsCacheRef.current) {
+            allStudentsCacheRef.current = allStudentsCacheRef.current.filter(s => s.id !== studentId);
+        }
+        setTotalCount(prev => (prev !== null ? Math.max(0, prev - 1) : null));
     }, []);
 
     const updateStudent = useCallback(async (studentId: string, data: Partial<Student>) => {
@@ -108,5 +212,19 @@ export function useStudentStore(options: { autoListen?: boolean } = {}) {
         await update(ref(db, `${DB_PATH}/${studentId}`), data as any);
     }, []);
 
-    return { students, isLoading, registerStudent, removeStudent, loginByPhone, updateStudent };
+    return {
+        students,
+        totalCount,
+        isLoading,
+        isLoadingMore,
+        hasMore,
+        loadMoreStudents,
+        refreshStudents,
+        searchAllStudents,
+        fetchByLevel,
+        registerStudent,
+        removeStudent,
+        loginByPhone,
+        updateStudent
+    };
 }

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { ref, onValue, set, push, get, child } from 'firebase/database';
+import { ref, onValue, set, push, get, child, query, orderByChild, equalTo } from 'firebase/database';
 import { db } from './firebase';
 import { Exam, ExamResult } from './types';
 
@@ -85,11 +85,22 @@ export function useExamStore() {
 
   const getResultsForExam = useCallback(async (examId: string) => {
     const resRef = ref(db, EXAM_RESULTS_PATH);
-    const snapshot = await get(resRef);
-    if (!snapshot.exists()) return [] as ExamResult[];
-    const val = snapshot.val();
-    const list: ExamResult[] = Array.isArray(val) ? val : Object.keys(val).map(k => val[k]);
-    return list.filter(r => r.examId === examId);
+    try {
+      const q = query(resRef, orderByChild('examId'), equalTo(examId));
+      const snapshot = await get(q);
+      if (!snapshot.exists()) return [] as ExamResult[];
+      const val = snapshot.val();
+      const list: ExamResult[] = Array.isArray(val) ? val : Object.keys(val).map(k => val[k]);
+      return list.sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+    } catch {
+      const snapshot = await get(resRef);
+      if (!snapshot.exists()) return [] as ExamResult[];
+      const val = snapshot.val();
+      const list: ExamResult[] = Array.isArray(val) ? val : Object.keys(val).map(k => val[k]);
+      return list
+        .filter(r => r.examId === examId)
+        .sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+    }
   }, []);
 
   return {

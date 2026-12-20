@@ -5,9 +5,21 @@ import { useStudentStore, Student } from '../useStudentStore';
 
 const StudentManagement: React.FC = () => {
     const navigate = useNavigate();
-    const { students, isLoading, removeStudent } = useStudentStore({ autoListen: true });
+    const {
+        students,
+        totalCount,
+        isLoading,
+        isLoadingMore,
+        hasMore,
+        loadMoreStudents,
+        searchAllStudents,
+        fetchByLevel,
+        removeStudent
+    } = useStudentStore({ autoListen: true, pageSize: 20 });
     const [searchQuery, setSearchQuery] = useState('');
     const [levelFilter, setLevelFilter] = useState<'all' | '1st-prep' | '2nd-prep' | '3rd-prep'>('all');
+    const [queryResults, setQueryResults] = useState<Student[] | null>(null);
+    const [isQuerying, setIsQuerying] = useState(false);
     const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
     const [successMsg, setSuccessMsg] = useState('');
 
@@ -23,24 +35,52 @@ const StudentManagement: React.FC = () => {
         setTimeout(() => setSuccessMsg(''), 3000);
     };
 
+    useEffect(() => {
+        const q = searchQuery.trim();
+        if (!q && levelFilter === 'all') {
+            setQueryResults(null);
+            setIsQuerying(false);
+            return;
+        }
+
+        let cancelled = false;
+        setIsQuerying(true);
+        const timer = setTimeout(async () => {
+            try {
+                const res = q
+                    ? await searchAllStudents(q, levelFilter)
+                    : await fetchByLevel(levelFilter);
+                if (!cancelled) setQueryResults(res);
+            } catch (err) {
+                console.error(err);
+                if (!cancelled) setQueryResults([]);
+            } finally {
+                if (!cancelled) setIsQuerying(false);
+            }
+        }, q ? 250 : 0);
+
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+        };
+    }, [searchQuery, levelFilter, searchAllStudents, fetchByLevel]);
+
     const handleDelete = async (studentId: string) => {
         await removeStudent(studentId);
+        setQueryResults(prev => (prev ? prev.filter(s => s.id !== studentId) : null));
         setDeleteConfirm(null);
         showSuccess('تم حذف الطالب بنجاح ✓');
     };
 
-    const filteredStudents = students.filter(s => {
-        const matchesLevel = levelFilter === 'all' || s.level === levelFilter;
-        const q = searchQuery.trim();
-        const matchesSearch = !q || s.name.includes(q) || s.phone.includes(q);
-        return matchesLevel && matchesSearch;
-    });
+    const isFilteredMode = Boolean(searchQuery.trim() || levelFilter !== 'all');
+    const filteredStudents = isFilteredMode ? (queryResults ?? []) : students;
+    const showSkeleton = isLoading || (isFilteredMode && isQuerying);
 
-    const levelTabs: { id: 'all' | '1st-prep' | '2nd-prep' | '3rd-prep'; label: string; count: number }[] = [
-        { id: 'all', label: 'الكل', count: students.length },
-        { id: '1st-prep', label: 'الصف الأول الإعدادي', count: students.filter(s => s.level === '1st-prep').length },
-        { id: '2nd-prep', label: 'الصف الثاني الإعدادي', count: students.filter(s => s.level === '2nd-prep').length },
-        { id: '3rd-prep', label: 'الصف الثالث الإعدادي', count: students.filter(s => s.level === '3rd-prep').length },
+    const levelTabs: { id: 'all' | '1st-prep' | '2nd-prep' | '3rd-prep'; label: string }[] = [
+        { id: 'all', label: 'الكل' },
+        { id: '1st-prep', label: 'الصف الأول الإعدادي' },
+        { id: '2nd-prep', label: 'الصف الثاني الإعدادي' },
+        { id: '3rd-prep', label: 'الصف الثالث الإعدادي' },
     ];
 
     const formatDate = (dateStr: string) => {
@@ -88,9 +128,11 @@ const StudentManagement: React.FC = () => {
                     <div className="flex flex-col md:flex-row items-center justify-between gap-4">
                         <div className="flex items-center gap-6">
                             <div className="bg-sky-50 p-4 rounded-2xl">
-                                <div className="text-3xl font-extrabold text-sky-600">{filteredStudents.length}</div>
+                                <div className="text-3xl font-extrabold text-sky-600">
+                                    {isFilteredMode ? filteredStudents.length : (totalCount ?? students.length)}
+                                </div>
                                 <div className="text-sm text-gray-500 font-medium">
-                                    {levelFilter === 'all' && !searchQuery.trim() ? 'طالب مسجل' : 'طالب في التصفية'}
+                                    {isFilteredMode ? 'طالب في التصفية' : 'إجمالي الطلاب المسجلين'}
                                 </div>
                             </div>
                         </div>
@@ -117,21 +159,40 @@ const StudentManagement: React.FC = () => {
                                 }`}
                             >
                                 <span>{tab.label}</span>
-                                <span className={`px-2 py-0.5 rounded-full text-xs ${
-                                    levelFilter === tab.id ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'
-                                }`}>
-                                    {tab.count}
-                                </span>
+                                {tab.id === 'all' && (
+                                    <span className={`px-2 py-0.5 rounded-full text-xs ${
+                                        levelFilter === tab.id ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'
+                                    }`}>
+                                        {totalCount ?? students.length}
+                                    </span>
+                                )}
+                                {tab.id !== 'all' && levelFilter === tab.id && !isQuerying && (
+                                    <span className="px-2 py-0.5 rounded-full text-xs bg-white/20 text-white">
+                                        {filteredStudents.length}
+                                    </span>
+                                )}
                             </button>
                         ))}
                     </div>
                 </div>
 
-                {/* Loading */}
-                {isLoading ? (
-                    <div className="text-center py-20">
-                        <div className="w-16 h-16 border-4 border-sky-200 border-t-sky-500 rounded-full animate-spin mx-auto mb-4"></div>
-                        <p className="text-gray-500 text-lg font-medium">جاري تحميل بيانات الطلاب...</p>
+                {/* Loading Skeleton */}
+                {showSkeleton ? (
+                    <div className="bg-glass rounded-[2rem] shadow-xl border border-white/50 p-6 space-y-4" aria-busy="true">
+                        {[1, 2, 3, 4, 5].map(i => (
+                            <div key={i} className="flex items-center justify-between gap-4 rounded-2xl bg-white/70 p-4">
+                                <div className="flex items-center gap-3 flex-1">
+                                    <div className="skeleton h-10 w-10 rounded-full shrink-0" />
+                                    <div className="space-y-2 flex-1 max-w-xs">
+                                        <div className="skeleton h-4 w-3/4 rounded-lg" />
+                                        <div className="skeleton h-3 w-1/2 rounded-lg" />
+                                    </div>
+                                </div>
+                                <div className="skeleton hidden md:block h-6 w-20 rounded-full" />
+                                <div className="skeleton hidden md:block h-6 w-28 rounded-lg" />
+                                <div className="skeleton h-9 w-9 rounded-xl shrink-0" />
+                            </div>
+                        ))}
                     </div>
                 ) : filteredStudents.length === 0 ? (
                     <div className="bg-glass rounded-[2rem] shadow-xl border border-white/50 p-16 text-center">
@@ -250,6 +311,19 @@ const StudentManagement: React.FC = () => {
                                 </div>
                             ))}
                         </div>
+
+                        {!isFilteredMode && hasMore && (
+                            <div className="p-6 text-center border-t border-gray-100 bg-white/40">
+                                <button
+                                    type="button"
+                                    onClick={loadMoreStudents}
+                                    disabled={isLoadingMore}
+                                    className="px-8 py-3 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-bold transition-all disabled:opacity-60 shadow-sm"
+                                >
+                                    {isLoadingMore ? 'جاري تحميل المزيد...' : 'عرض المزيد من الطلاب ↓'}
+                                </button>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

@@ -168,10 +168,21 @@ const AdminExamResults: React.FC = () => {
                 </div>
               )}
 
-              {/* Loading */}
+              {/* Loading Skeleton */}
               {loading && (
-                <div className="flex items-center justify-center py-16">
-                  <div className="w-10 h-10 border-4 border-sky-200 border-t-sky-500 rounded-full animate-spin" />
+                <div className="space-y-3 py-4" aria-busy="true">
+                  {[1, 2, 3, 4].map(i => (
+                    <div key={i} className="flex items-center justify-between gap-4 rounded-2xl bg-white p-4 border border-gray-100">
+                      <div className="flex items-center gap-3 flex-1">
+                        <div className="skeleton h-8 w-8 rounded-lg shrink-0" />
+                        <div className="space-y-2 flex-1 max-w-xs">
+                          <div className="skeleton h-4 w-2/3 rounded-lg" />
+                          <div className="skeleton h-3 w-1/3 rounded-lg" />
+                        </div>
+                      </div>
+                      <div className="skeleton h-7 w-16 rounded-xl shrink-0" />
+                    </div>
+                  ))}
                 </div>
               )}
 
