@@ -15,6 +15,9 @@ export interface Lesson {
   videos?: Video[]; // new: multiple videos
   pdfUrl: string;
   pdfFiles?: { id: string; title: string; pdfUrl: string }[];
+  examId?: string;
+  examUrl?: string;
+  examTitle?: string;
   description: string;
   code?: string;
   coverImage?: string; // base64 data URL or image URL for lesson cover

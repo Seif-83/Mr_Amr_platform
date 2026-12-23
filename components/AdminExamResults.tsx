@@ -2,18 +2,43 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useExamStore } from '../useExamStore';
-import { ExamResult } from '../types';
+import { ExamResult, PrepLevel } from '../types';
 import { useFileUrl } from './PdfViewer';
 
 const AdminExamResults: React.FC = () => {
   const navigate = useNavigate();
   const { exams, getResultsForExam } = useExamStore();
   const [selected, setSelected] = useState<string | null>(null);
+  const [levelFilter, setLevelFilter] = useState<'all' | PrepLevel>('all');
   const [results, setResults] = useState<ExamResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [previewScreenshot, setPreviewScreenshot] = useState<string | null>(null);
   const { status: shotStatus, src: shotSrc } = useFileUrl(previewScreenshot ?? undefined, Boolean(previewScreenshot));
+
+  const levelTabs: { id: 'all' | PrepLevel; label: string; shortLabel: string }[] = [
+    { id: 'all', label: 'الكل', shortLabel: 'الكل' },
+    { id: '1st-prep', label: 'الصف الأول الإعدادي', shortLabel: '1 إعدادي' },
+    { id: '2nd-prep', label: 'الصف الثاني الإعدادي', shortLabel: '2 إعدادي' },
+    { id: '3rd-prep', label: 'الصف الثالث الإعدادي', shortLabel: '3 إعدادي' },
+  ];
+
+  const levelLabel = (lvl: PrepLevel | string) =>
+    lvl === '1st-prep' ? '1 إعدادي' : lvl === '2nd-prep' ? '2 إعدادي' : lvl === '3rd-prep' ? '3 إعدادي' : '';
+
+  const filteredExams = levelFilter === 'all' ? exams : exams.filter(e => e.levelId === levelFilter);
+
+  const handleLevelChange = (lvl: 'all' | PrepLevel) => {
+    setLevelFilter(lvl);
+    setMenuOpen(false);
+    if (lvl !== 'all' && selected) {
+      const current = exams.find(e => e.id === selected);
+      if (current && current.levelId !== lvl) {
+        setSelected(null);
+        setResults([]);
+      }
+    }
+  };
 
   useEffect(() => { if (selected) load(selected); }, [selected]);
 
@@ -71,7 +96,7 @@ const AdminExamResults: React.FC = () => {
   return (
     <div className="min-h-screen pb-20 relative z-10">
       {/* Header */}
-      <div className="page-banner pt-16 pb-28 text-white text-center px-4">
+      <div className="page-banner pt-24 md:pt-20 pb-24 md:pb-28 text-white text-center px-4">
         <h1 className="text-3xl md:text-5xl font-extrabold mb-3">نتائج الاختبارات</h1>
         <p className="text-sky-100 text-lg md:text-xl">عرض وتصدير نتائج الطلبة</p>
         <button onClick={() => navigate(-1)} className="mt-6 inline-block bg-white/10 hover:bg-white/20 px-6 py-2 rounded-full transition-all text-sm md:text-base">
@@ -82,32 +107,68 @@ const AdminExamResults: React.FC = () => {
       <div className="max-w-6xl mx-auto px-3 sm:px-6 -mt-10">
         <div className="bg-glass rounded-2xl p-4 sm:p-6 shadow-lg">
 
+          {/* Grade Level Filter Tabs */}
+          <div className="flex flex-wrap gap-2 pb-4 mb-5 border-b border-gray-200/80">
+            {levelTabs.map(tab => {
+              const count = tab.id === 'all' ? exams.length : exams.filter(e => e.levelId === tab.id).length;
+              const active = levelFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => handleLevelChange(tab.id)}
+                  className={`px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 ${
+                    active
+                      ? 'bg-sky-600 text-white shadow-md shadow-sky-500/20'
+                      : 'bg-white text-gray-600 hover:bg-sky-50 border border-gray-200'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-xs ${active ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'}`}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           {/* --- Exam selector: dropdown on mobile, sidebar on desktop --- */}
           <div className="flex flex-col md:grid md:grid-cols-4 md:gap-6">
 
             {/* Mobile: dropdown */}
-            <div className="md:hidden mb-4">
+            <div className="md:hidden mb-5">
               <label className="font-bold block mb-2 text-gray-700">اختر الاختبار</label>
               <div className="relative">
                 <button
+                  type="button"
                   onClick={() => setMenuOpen(o => !o)}
-                  className="w-full flex items-center justify-between p-3 bg-white border border-gray-200 rounded-xl shadow-sm font-medium text-gray-800"
+                  className="w-full flex items-center justify-between gap-2 p-3.5 bg-white border border-gray-200 rounded-xl shadow-sm font-bold text-gray-800 text-right"
                 >
-                  <span>{selectedExam?.title ?? 'اختر...'}</span>
-                  <svg className={`w-5 h-5 transition-transform ${menuOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <span className="truncate">{selectedExam?.title ?? 'اختر الاختبار...'}</span>
+                  <svg className={`w-5 h-5 shrink-0 transition-transform ${menuOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
                   </svg>
                 </button>
                 {menuOpen && (
-                  <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-xl z-50 overflow-hidden">
-                    {exams.length === 0 && <div className="p-3 text-gray-400 text-center">لا توجد اختبارات</div>}
-                    {exams.map(e => (
+                  <div className="mt-2 bg-white border border-gray-200 rounded-xl shadow-lg max-h-64 overflow-y-auto overscroll-contain divide-y divide-gray-100">
+                    {filteredExams.length === 0 && (
+                      <div className="p-4 text-gray-400 text-center text-sm">لا توجد اختبارات في هذا الصف</div>
+                    )}
+                    {filteredExams.map(e => (
                       <button
                         key={e.id}
+                        type="button"
                         onClick={() => { setSelected(e.id); setMenuOpen(false); }}
-                        className={`w-full text-right px-4 py-3 border-b last:border-b-0 text-sm font-medium transition-colors ${selected === e.id ? 'bg-sky-50 text-sky-700' : 'hover:bg-gray-50 text-gray-700'}`}
+                        className={`w-full text-right px-4 py-3 text-sm font-medium transition-colors flex items-center justify-between gap-2 ${
+                          selected === e.id ? 'bg-sky-50 text-sky-700 font-bold' : 'hover:bg-gray-50 text-gray-700'
+                        }`}
                       >
-                        {e.title}
+                        <span className="truncate">{e.title}</span>
+                        {levelFilter === 'all' && (
+                          <span className="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">
+                            {levelLabel(e.levelId)}
+                          </span>
+                        )}
                       </button>
                     ))}
                   </div>
@@ -117,18 +178,22 @@ const AdminExamResults: React.FC = () => {
 
             {/* Desktop: sidebar list */}
             <div className="hidden md:block md:col-span-1">
-              <h3 className="font-bold mb-3 text-gray-700">الاختبار</h3>
-              <div className="space-y-2">
-                {exams.map(e => (
+              <h3 className="font-bold mb-3 text-gray-700">الاختبارات ({filteredExams.length})</h3>
+              <div className="space-y-2 max-h-[65vh] overflow-y-auto pr-1">
+                {filteredExams.map(e => (
                   <button
                     key={e.id}
+                    type="button"
                     onClick={() => setSelected(e.id)}
-                    className={`w-full text-right p-3 rounded-xl text-sm font-medium transition-all border ${selected === e.id ? 'bg-sky-100 border-sky-300 text-sky-700' : 'bg-white border-gray-100 hover:bg-gray-50 text-gray-700'}`}
+                    className={`w-full text-right p-3 rounded-xl text-sm font-medium transition-all border ${selected === e.id ? 'bg-sky-100 border-sky-300 text-sky-700 font-bold' : 'bg-white border-gray-100 hover:bg-gray-50 text-gray-700'}`}
                   >
-                    {e.title}
+                    <div className="line-clamp-2">{e.title}</div>
+                    {levelFilter === 'all' && (
+                      <div className="text-[11px] text-gray-400 mt-1">{levelLabel(e.levelId)}</div>
+                    )}
                   </button>
                 ))}
-                {exams.length === 0 && <div className="text-gray-400 text-sm p-2">لا توجد اختبارات</div>}
+                {filteredExams.length === 0 && <div className="text-gray-400 text-sm p-2">لا توجد اختبارات في هذا الصف</div>}
               </div>
             </div>
 

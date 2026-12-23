@@ -323,12 +323,20 @@ const useLocked = (lesson: Lesson) => {
 
 const VideoLessonCard: React.FC<{ lesson: Lesson; levelId: string }> = ({ lesson, levelId }) => {
   const [isLocked, setIsLocked] = useLocked(lesson);
+  const [openPdf, setOpenPdf] = useState<{ title: string; url: string } | null>(null);
 
   const videos =
     lesson.videos && lesson.videos.length > 0
       ? lesson.videos
       : lesson.videoUrl
         ? [{ id: 'legacy-' + lesson.id, title: lesson.title, videoUrl: lesson.videoUrl }]
+        : [];
+
+  const pdfs =
+    lesson.pdfFiles && lesson.pdfFiles.length > 0
+      ? lesson.pdfFiles
+      : lesson.pdfUrl
+        ? [{ id: 'legacy-pdf-' + lesson.id, title: lesson.title, pdfUrl: lesson.pdfUrl }]
         : [];
 
   if (isLocked) {
@@ -355,6 +363,79 @@ const VideoLessonCard: React.FC<{ lesson: Lesson; levelId: string }> = ({ lesson
           </div>
         </Reveal>
       ))}
+
+      {pdfs.length > 0 && (
+        <Reveal delay={100}>
+          <div className="glass rounded-[2rem] p-6 md:p-8 space-y-4">
+            <h3 className="text-xl font-extrabold text-slate-800">📚 مذكرات الدرس</h3>
+            <div className="space-y-3">
+              {pdfs.map((pdf, idx) => {
+                const rawUrl = (pdf.pdfUrl || '').trim();
+                const titleStr = (pdf.title || '').trim();
+                const resolvedUrl = rawUrl || (/^https?:\/\//i.test(titleStr) ? titleStr : '');
+                const displayTitle = titleStr && !/^https?:\/\//i.test(titleStr) ? titleStr : `مذكرة ${idx + 1}`;
+                const rowClass =
+                  'group/btn glass relative flex w-full items-center justify-between rounded-2xl px-5 py-4 text-right font-bold text-teal-800 transition-transform duration-300 hover:-translate-y-1 active:scale-[0.98]';
+
+                return needsFetch(resolvedUrl) ? (
+                  <button
+                    key={pdf.id}
+                    type="button"
+                    className={rowClass}
+                    onMouseEnter={() => prefetchFile(resolvedUrl)}
+                    onClick={() => setOpenPdf({ title: displayTitle, url: resolvedUrl })}
+                  >
+                    <span>📄 {displayTitle}</span>
+                    <span className="text-sm font-bold text-teal-600">عرض ←</span>
+                  </button>
+                ) : (
+                  <a
+                    key={pdf.id}
+                    href={resolvedUrl || '#'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={e => { if (!resolvedUrl) e.preventDefault(); }}
+                    className={rowClass}
+                  >
+                    <span>📄 {displayTitle}</span>
+                    <span className="text-sm font-bold text-teal-600">فتح ↗</span>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        </Reveal>
+      )}
+
+      {(lesson.examId || lesson.examUrl) && (
+        <Reveal delay={140}>
+          <div className="glass rounded-[2rem] p-6 md:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="text-xl font-extrabold text-slate-800">📝 {lesson.examTitle || 'اختبار على الدرس'}</h3>
+              <p className="text-sm text-slate-500 mt-1">اختبر فهمك بعد مشاهدة الشرح والمذكرة</p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {lesson.examId && (
+                <Link to={`/exam/${lesson.examId}`} className="btn-liquid !px-6 !py-3">
+                  ابدأ الاختبار ←
+                </Link>
+              )}
+              {lesson.examUrl && (
+                <a
+                  href={lesson.examUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-glass !px-6 !py-3 font-bold text-sky-700"
+                >
+                  فتح رابط الاختبار ↗
+                </a>
+              )}
+            </div>
+          </div>
+        </Reveal>
+      )}
+
+      {openPdf && <PdfViewerModal title={openPdf.title} url={openPdf.url} onClose={() => setOpenPdf(null)} />}
     </div>
   );
 };

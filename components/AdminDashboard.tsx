@@ -13,6 +13,7 @@ import {
     registerBiometric,
     clearBiometric
 } from '../biometricAuth';
+import { LessonExamEditor, LessonExamDraft, emptyLessonExamDraft } from './LessonExamEditor';
 
 const DRIVE_NOTES_FOLDER_URL = 'https://drive.google.com/drive/folders/1XXTvPHiqoZMDEGptB9Ax6M6_LUk32E0H';
 
@@ -50,7 +51,7 @@ const AdminDashboard: React.FC = () => {
         optimizeContent,
         heavyBytes
     } = useContentStore();
-    const { exams } = useExamStore();
+    const { exams, createExam, updateExam } = useExamStore();
     const [activeTab, setActiveTab] = useState<PrepLevel>('1st-prep');
     const [addMode, setAddMode] = useState<'video' | 'pdf' | null>(null);
     const [deleteConfirm, setDeleteConfirm] = useState<{ levelId: string; lessonId: string } | null>(null);
@@ -76,6 +77,7 @@ const AdminDashboard: React.FC = () => {
     // Multiple videos support
     const [newVideos, setNewVideos] = useState<{ id: string; title: string; videoUrl: string; description: string; source: 'link' | 'upload' }[]>([]);
     const [newPdfs, setNewPdfs] = useState<{ id: string; title: string; pdfUrl: string; source: 'link' | 'upload' }[]>([]);
+    const [examDraft, setExamDraft] = useState<LessonExamDraft>(emptyLessonExamDraft);
     // Codes generation state
     const [codesModalOpen, setCodesModalOpen] = useState(false);
     const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
@@ -174,6 +176,57 @@ const AdminDashboard: React.FC = () => {
         }
     };
 
+    const saveLessonExam = async (targetLevelId: PrepLevel, lessonTitle: string) => {
+        if (!examDraft.enabled) {
+            return { examId: '', examUrl: '', examTitle: '' };
+        }
+
+        const hasContent =
+            examDraft.questions.length > 0 ||
+            Boolean(examDraft.externalLink.trim()) ||
+            Boolean(examDraft.attachmentUrl) ||
+            Boolean(examDraft.title.trim());
+
+        if (!hasContent) {
+            return { examId: '', examUrl: '', examTitle: '' };
+        }
+
+        const payload = {
+            title: examDraft.title.trim() || `اختبار: ${lessonTitle.trim()}`,
+            description: `اختبار تابع لدرس: ${lessonTitle.trim()}`,
+            levelId: targetLevelId,
+            questions: examDraft.questions.map(q => ({
+                id: q.id,
+                type: q.type,
+                prompt: q.prompt,
+                promptType: q.promptType || 'text',
+                promptImageUrl: q.promptImageUrl || '',
+                options: q.options,
+                correctOptionIndex: q.correctOptionIndex,
+                points: q.points,
+            })),
+            ...(examDraft.externalLink.trim() ? { externalLink: examDraft.externalLink.trim() } : {}),
+            ...(examDraft.attachmentUrl && examDraft.attachmentType
+                ? { attachmentUrl: examDraft.attachmentUrl, attachmentType: examDraft.attachmentType as 'pdf' | 'image' }
+                : {}),
+            timeLimitMinutes: examDraft.timeLimitMinutes,
+            published: true,
+        };
+
+        if (examDraft.examId) {
+            await updateExam(examDraft.examId, payload);
+            return { examId: examDraft.examId, examUrl: '', examTitle: payload.title };
+        }
+
+        const createdId = await createExam(payload);
+        return { examId: createdId, examUrl: '', examTitle: payload.title };
+    };
+
+    const handleDeleteDraftExam = () => {
+        if (examDraft.examId && !window.confirm('هل أنت متأكد من إزالة الاختبار من هذا الفيديو؟ (سيظل الاختبار محفوظاً في صفحة الاختبارات)')) return;
+        setExamDraft(emptyLessonExamDraft());
+    };
+
     const handleAddLesson = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!newTitle.trim() || saving) return;
@@ -186,7 +239,7 @@ const AdminDashboard: React.FC = () => {
             description: v.description.trim()
         })) : [];
 
-        const formattedPdfs = addMode === 'pdf' ? newPdfs.map(p => {
+        const formattedPdfs = newPdfs.map(p => {
             const t = p.title.trim();
             const u = p.pdfUrl.trim();
             const isTitleUrl = /^https?:\/\//i.test(t);
@@ -195,23 +248,28 @@ const AdminDashboard: React.FC = () => {
                 title: (!u && isTitleUrl) ? 'مذكرة PDF' : t,
                 pdfUrl: u || (isTitleUrl ? t : '')
             };
-        }) : [];
-
-        const lessonData: any = {
-            id: lessonId,
-            title: newTitle.trim(),
-            pdfUrl: addMode === 'pdf' && formattedPdfs.length > 0 ? formattedPdfs[0].pdfUrl : (addMode === 'pdf' ? newPdfUrl.trim() : ''),
-            description: newDescription.trim(),
-            code: newIsPublic ? '' : newCode.trim(),
-            codes: newIsPublic ? [] : (newCode.trim() ? [{ value: newCode.trim(), used: false }] : []),
-        };
-
-        if (formattedVideos.length > 0) lessonData.videos = formattedVideos;
-        if (formattedPdfs.length > 0) lessonData.pdfFiles = formattedPdfs;
-        if (newCover) lessonData.coverImage = newCover;
+        }).filter(p => p.pdfUrl || p.title);
 
         setSaving(true);
         try {
+            const examMeta = addMode === 'video' ? await saveLessonExam(activeTab, newTitle) : { examId: '', examUrl: '', examTitle: '' };
+
+            const lessonData: any = {
+                id: lessonId,
+                title: newTitle.trim(),
+                pdfUrl: formattedPdfs.length > 0 ? formattedPdfs[0].pdfUrl : (addMode === 'pdf' ? newPdfUrl.trim() : ''),
+                description: newDescription.trim(),
+                code: newIsPublic ? '' : newCode.trim(),
+                codes: newIsPublic ? [] : (newCode.trim() ? [{ value: newCode.trim(), used: false }] : []),
+            };
+
+            if (formattedVideos.length > 0) lessonData.videos = formattedVideos;
+            if (formattedPdfs.length > 0) lessonData.pdfFiles = formattedPdfs;
+            if (examMeta.examId) lessonData.examId = examMeta.examId;
+            if (examMeta.examUrl) lessonData.examUrl = examMeta.examUrl;
+            if (examMeta.examTitle) lessonData.examTitle = examMeta.examTitle;
+            if (newCover) lessonData.coverImage = newCover;
+
             await addLesson(activeTab, lessonData);
         } catch (err) {
             setSaving(false);
@@ -225,6 +283,7 @@ const AdminDashboard: React.FC = () => {
         setNewVideos([]);
         setNewPdfUrl('');
         setNewPdfs([]);
+        setExamDraft(emptyLessonExamDraft());
         setNewDescription('');
         setNewCode('');
         setNewIsPublic(true);
@@ -286,6 +345,39 @@ const AdminDashboard: React.FC = () => {
             }
 
             setNewPdfSource(isUploadedFile(lesson.pdfUrl) ? 'upload' : 'link');
+            const linkedExam = lesson.examId ? exams.find(ex => ex.id === lesson.examId) : undefined;
+            if (linkedExam) {
+                setExamDraft({
+                    enabled: true,
+                    examId: linkedExam.id,
+                    title: linkedExam.title || '',
+                    timeLimitMinutes: linkedExam.timeLimitMinutes ?? null,
+                    externalLink: linkedExam.externalLink || '',
+                    attachmentUrl: linkedExam.attachmentUrl || '',
+                    attachmentType: linkedExam.attachmentType || '',
+                    attachmentName: linkedExam.attachmentType === 'pdf' ? 'ملف PDF مرفق' : linkedExam.attachmentType === 'image' ? 'صورة مرفقة' : '',
+                    questions: (linkedExam.questions || []).map(q => ({
+                        id: q.id,
+                        type: q.type || 'mcq',
+                        prompt: q.prompt || '',
+                        promptType: q.promptType || 'text',
+                        promptImageUrl: q.promptImageUrl || '',
+                        options: q.options || ['', '', '', ''],
+                        correctOptionIndex: q.correctOptionIndex ?? 0,
+                        points: q.points ?? 1,
+                    })),
+                });
+            } else if (lesson.examUrl || lesson.examTitle) {
+                setExamDraft({
+                    ...emptyLessonExamDraft(),
+                    enabled: true,
+                    examId: lesson.examId || '',
+                    title: lesson.examTitle || '',
+                    externalLink: lesson.examUrl || '',
+                });
+            } else {
+                setExamDraft(emptyLessonExamDraft());
+            }
             setEditingLesson({ levelId, lessonId });
         }
     };
@@ -312,20 +404,23 @@ const AdminDashboard: React.FC = () => {
             };
         });
 
-        const updateData: any = {
-            title: newTitle.trim(),
-            videos: formattedVideos,
-            videoUrl: '', // Clear legacy URL
-            pdfUrl: formattedPdfs.length > 0 ? formattedPdfs[0].pdfUrl : '',
-            pdfFiles: formattedPdfs,
-            description: newDescription.trim(),
-            code: newIsPublic ? '' : newCode.trim(),
-        };
-
-        if (newCover) updateData.coverImage = newCover;
-
         setSaving(true);
         try {
+            const examMeta = await saveLessonExam(editingLesson.levelId as PrepLevel, newTitle);
+            const updateData: any = {
+                title: newTitle.trim(),
+                videos: formattedVideos,
+                videoUrl: '', // Clear legacy URL
+                pdfUrl: formattedPdfs.length > 0 ? formattedPdfs[0].pdfUrl : '',
+                pdfFiles: formattedPdfs,
+                examId: examMeta.examId,
+                examUrl: examMeta.examUrl,
+                examTitle: examMeta.examTitle,
+                description: newDescription.trim(),
+                code: newIsPublic ? '' : newCode.trim(),
+            };
+
+            if (newCover) updateData.coverImage = newCover;
             await updateLesson(editingLesson.levelId, editingLesson.lessonId, updateData);
         } catch (err) {
             setSaving(false);
@@ -340,6 +435,7 @@ const AdminDashboard: React.FC = () => {
         setNewVideos([]);
         setNewPdfUrl('');
         setNewPdfs([]);
+        setExamDraft(emptyLessonExamDraft());
         setNewDescription('');
         setNewCode('');
         setNewIsPublic(true);
@@ -782,10 +878,12 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                     )}
 
-                                    {addMode === 'pdf' && (
+                                    {(addMode === 'pdf' || addMode === 'video') && (
                                         <div className="space-y-4">
                                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                                <label className="block text-gray-700 font-bold">📚 المذكرات (PDF)</label>
+                                                <label className="block text-gray-700 font-bold">
+                                                    📚 المذكرات (PDF) {addMode === 'video' ? <span className="text-xs font-normal text-gray-500">(اختياري مع الفيديو)</span> : ''}
+                                                </label>
                                                 <a
                                                     href={DRIVE_NOTES_FOLDER_URL}
                                                     target="_blank"
@@ -862,9 +960,17 @@ const AdminDashboard: React.FC = () => {
                                                 onClick={() => setNewPdfs([...newPdfs, { id: `pdf-${Date.now()}`, title: '', pdfUrl: '', source: 'link' }])}
                                                 className="mt-3 w-full py-3 bg-teal-50 text-teal-600 border border-teal-200 rounded-xl font-bold hover:bg-teal-100 transition-all flex items-center justify-center gap-2"
                                             >
-                                                + إضافة مذكرة أخرى
+                                                {newPdfs.length === 0 && addMode === 'video' ? '+ إضافة مذكرة لهذا الفيديو' : '+ إضافة مذكرة أخرى'}
                                             </button>
                                         </div>
+                                    )}
+
+                                    {addMode === 'video' && (
+                                        <LessonExamEditor
+                                            draft={examDraft}
+                                            onChange={setExamDraft}
+                                            onDeleteExam={handleDeleteDraftExam}
+                                        />
                                     )}
 
                                     <div>
@@ -1210,6 +1316,12 @@ const AdminDashboard: React.FC = () => {
                                     + إضافة مذكرة أخرى
                                 </button>
                             </div>
+
+                            <LessonExamEditor
+                                draft={examDraft}
+                                onChange={setExamDraft}
+                                onDeleteExam={handleDeleteDraftExam}
+                            />
 
                             <div className="flex items-center gap-3 py-2">
                                 <input id="editIsPublic" type="checkbox" checked={newIsPublic} onChange={e => setNewIsPublic(e.target.checked)} className="w-4 h-4" />
