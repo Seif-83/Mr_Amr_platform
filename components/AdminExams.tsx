@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useExamStore } from '../useExamStore';
 import { useContentStore } from '../useContentStore';
-import { PrepLevel } from '../types';
+import { Exam, PrepLevel } from '../types';
 
 const AdminExams: React.FC = () => {
   const navigate = useNavigate();
@@ -27,6 +27,13 @@ const AdminExams: React.FC = () => {
   const [questions, setQuestions] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
   const [publishNow, setPublishNow] = useState(true);
+  const [editingExamId, setEditingExamId] = useState<string | null>(null);
+  const [listLevelFilter, setListLevelFilter] = useState<'all' | PrepLevel>(requestedLevel ? validRequestedLevel : 'all');
+
+  const levelLabel = (lvl: PrepLevel | string) =>
+    lvl === '1st-prep' ? 'الصف الأول الإعدادي' : lvl === '2nd-prep' ? 'الصف الثاني الإعدادي' : lvl === '3rd-prep' ? 'الصف الثالث الإعدادي' : lvl;
+
+  const filteredExams = listLevelFilter === 'all' ? exams : exams.filter(ex => ex.levelId === listLevelFilter);
 
   useEffect(() => {
     if (sessionStorage.getItem('admin_authenticated') !== 'true') {
@@ -96,7 +103,52 @@ const AdminExams: React.FC = () => {
     setAttachmentName('');
   };
 
-  const handleCreate = async () => {
+  const resetForm = () => {
+    setEditingExamId(null);
+    setTitle('');
+    setDescription('');
+    setExternalLink('');
+    setAttachmentUrl('');
+    setAttachmentType('');
+    setAttachmentName('');
+    setTimeLimit(null);
+    setQuestions([]);
+    setPublishNow(true);
+  };
+
+  const startEditExam = (ex: Exam) => {
+    setEditingExamId(ex.id);
+    setTitle(ex.title || '');
+    setDescription(ex.description || '');
+    setExternalLink(ex.externalLink || '');
+    setAttachmentUrl(ex.attachmentUrl || '');
+    setAttachmentType(ex.attachmentType || '');
+    setAttachmentName(
+      ex.attachmentUrl
+        ? ex.attachmentType === 'image'
+          ? 'صورة مرفقة'
+          : 'ملف PDF مرفق'
+        : ''
+    );
+    setLevelId(ex.levelId);
+    setTimeLimit(ex.timeLimitMinutes ?? null);
+    setQuestions(
+      (ex.questions || []).map(q => ({
+        id: q.id,
+        type: q.type || 'mcq',
+        prompt: q.prompt || '',
+        promptType: q.promptType || 'text',
+        promptImageUrl: q.promptImageUrl || '',
+        options: q.options || ['', '', '', ''],
+        correctOptionIndex: q.correctOptionIndex ?? 0,
+        points: q.points ?? 1,
+      }))
+    );
+    setPublishNow(Boolean(ex.published));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSave = async () => {
     const trimmedLink = externalLink.trim();
     if (!title.trim()) return alert('يرجى إدخال عنوان الاختبار');
     if (questions.length === 0 && !trimmedLink && !attachmentUrl) {
@@ -104,7 +156,7 @@ const AdminExams: React.FC = () => {
     }
     setSaving(true);
     try {
-      await createExam({
+      const payload = {
         title: title.trim(),
         description: description.trim(),
         levelId,
@@ -118,22 +170,25 @@ const AdminExams: React.FC = () => {
           correctOptionIndex: q.correctOptionIndex,
           points: q.points
         })),
-        ...(trimmedLink ? { externalLink: trimmedLink } : {}),
-        ...(attachmentUrl && attachmentType ? { attachmentUrl, attachmentType } : {}),
+        externalLink: trimmedLink,
+        attachmentUrl,
+        ...(attachmentUrl && attachmentType ? { attachmentType: attachmentType as 'pdf' | 'image' } : {}),
         timeLimitMinutes: timeLimit,
         published: publishNow
-      });
-      setTitle('');
-      setDescription('');
-      setExternalLink('');
-      setAttachmentUrl('');
-      setAttachmentType('');
-      setAttachmentName('');
-      setQuestions([]);
-      alert(publishNow ? 'تم إنشاء الاختبار ونشره للطلاب' : 'تم إنشاء الاختبار كمسودة');
+      };
+
+      if (editingExamId) {
+        await updateExam(editingExamId, payload);
+        resetForm();
+        alert('تم تعديل الاختبار بنجاح ✓');
+      } else {
+        await createExam(payload);
+        resetForm();
+        alert(publishNow ? 'تم إنشاء الاختبار ونشره للطلاب' : 'تم إنشاء الاختبار كمسودة');
+      }
     } catch (err) {
       console.error(err);
-      alert('فشل إنشاء الاختبار');
+      alert(editingExamId ? 'فشل تعديل الاختبار' : 'فشل إنشاء الاختبار');
     } finally { setSaving(false); }
   };
 
@@ -149,7 +204,18 @@ const AdminExams: React.FC = () => {
 
       <div className="max-w-6xl mx-auto px-4 -mt-10">
         <div className="bg-glass rounded-2xl shadow-lg p-6">
-          <h3 className="text-xl font-bold mb-4">إنشاء اختبار جديد</h3>
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <h3 className="text-xl font-bold">{editingExamId ? '✏️ تعديل الاختبار' : 'إنشاء اختبار جديد'}</h3>
+            {editingExamId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-bold transition-colors"
+              >
+                ✕ إلغاء التعديل
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <input className="p-3 rounded-xl border" placeholder="عنوان الاختبار" value={title} onChange={e=>setTitle(e.target.value)} />
             <select className="p-3 rounded-xl border" value={levelId} onChange={e=>setLevelId(e.target.value as PrepLevel)}>
@@ -278,22 +344,69 @@ const AdminExams: React.FC = () => {
               ))}
             </div>
 
-            <div className="mt-6 flex gap-3">
-              <button onClick={handleCreate} disabled={saving} className="px-6 py-3 bg-green-600 text-white rounded-xl">{saving ? 'جاري الحفظ...' : 'إنشاء الاختبار'}</button>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button onClick={handleSave} disabled={saving} className="px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-xl font-bold transition-colors">
+                {saving ? 'جاري الحفظ...' : editingExamId ? '✓ حفظ التعديلات' : 'إنشاء الاختبار'}
+              </button>
+              {editingExamId && (
+                <button type="button" onClick={resetForm} className="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold transition-colors">
+                  إلغاء
+                </button>
+              )}
             </div>
           </div>
         </div>
 
         <div className="mt-8 bg-glass rounded-2xl shadow-lg p-6">
-          <h3 className="text-xl font-bold mb-4">الاختبارات المنشأة</h3>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <h3 className="text-xl font-bold">الاختبارات المنشأة</h3>
+          </div>
+
+          {/* Grade Level Filter Tabs */}
+          <div className="flex flex-wrap gap-2 pb-4 mb-4 border-b border-gray-200/80">
+            {(
+              [
+                { id: 'all', label: 'الكل' },
+                { id: '1st-prep', label: 'الصف الأول الإعدادي' },
+                { id: '2nd-prep', label: 'الصف الثاني الإعدادي' },
+                { id: '3rd-prep', label: 'الصف الثالث الإعدادي' },
+              ] as const
+            ).map(tab => {
+              const count = tab.id === 'all' ? exams.length : exams.filter(ex => ex.levelId === tab.id).length;
+              const active = listLevelFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setListLevelFilter(tab.id)}
+                  className={`px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 ${
+                    active
+                      ? 'bg-sky-600 text-white shadow-md shadow-sky-500/20'
+                      : 'bg-white text-gray-600 hover:bg-sky-50 border border-gray-200'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-xs ${active ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'}`}>
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="space-y-3">
-            {exams.length === 0 && <div className="text-gray-500">لا توجد اختبارات بعد.</div>}
-            {exams.map(ex => (
-              <div key={ex.id} className="p-4 bg-white rounded-xl border flex items-center justify-between">
+            {filteredExams.length === 0 && (
+              <div className="text-gray-500 py-6 text-center">
+                {exams.length === 0 ? 'لا توجد اختبارات بعد.' : 'لا توجد اختبارات في هذه المرحلة.'}
+              </div>
+            )}
+            {filteredExams.map(ex => (
+              <div key={ex.id} className="p-4 bg-white rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="font-bold">{ex.title}</div>
                   <div className="text-sm text-gray-500 flex flex-wrap items-center gap-2 mt-1">
-                    <span>المرحلة: {ex.levelId} • أسئلة: {ex.questions?.length ?? 0}</span>
+                    <span className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md text-xs font-bold">{levelLabel(ex.levelId)}</span>
+                    <span>أسئلة: {ex.questions?.length ?? 0}</span>
                     {ex.externalLink && <span className="px-2 py-0.5 bg-sky-50 text-sky-700 rounded-md text-xs font-bold">🔗 رابط اختبار</span>}
                     {ex.attachmentUrl && (
                       <span className="px-2 py-0.5 bg-teal-50 text-teal-700 rounded-md text-xs font-bold">
@@ -302,9 +415,16 @@ const AdminExams: React.FC = () => {
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button onClick={async ()=>{ await updateExam(ex.id, { published: !ex.published }); alert('تم التحديث'); }} className="px-3 py-2 bg-sky-50 text-sky-600 rounded-md">{ex.published ? 'إلغاء النشر' : 'نشر'}</button>
-                  <button onClick={async ()=>{ if(confirm('حذف الاختبار؟')){ await deleteExam(ex.id); alert('تم الحذف'); } }} className="px-3 py-2 bg-red-50 text-red-600 rounded-md">حذف</button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => startEditExam(ex)}
+                    className="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-md font-bold text-sm transition-colors"
+                  >
+                    ✏️ تعديل
+                  </button>
+                  <button onClick={async ()=>{ await updateExam(ex.id, { published: !ex.published }); alert('تم التحديث'); }} className="px-3 py-2 bg-sky-50 hover:bg-sky-100 text-sky-600 rounded-md font-bold text-sm transition-colors">{ex.published ? 'إلغاء النشر' : 'نشر'}</button>
+                  <button onClick={async ()=>{ if(confirm('حذف الاختبار؟')){ if (editingExamId === ex.id) resetForm(); await deleteExam(ex.id); alert('تم الحذف'); } }} className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-md font-bold text-sm transition-colors">حذف</button>
                 </div>
               </div>
             ))}
