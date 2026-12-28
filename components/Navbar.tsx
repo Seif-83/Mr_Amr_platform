@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useContentStore } from '../useContentStore';
 import { useStudentStore } from '../useStudentStore';
+import { signOut } from 'firebase/auth';
+import { auth } from '../firebase';
 
 const Navbar: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -49,7 +51,8 @@ const Navbar: React.FC = () => {
     };
   }, [isMenuOpen]);
 
-  const handleAdminLogout = () => {
+  const handleAdminLogout = async () => {
+    await signOut(auth).catch(() => undefined);
     sessionStorage.removeItem('student_logged_in');
     sessionStorage.removeItem('student_name');
     sessionStorage.removeItem('student_phone');

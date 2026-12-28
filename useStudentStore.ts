@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { ref, set, push, remove, get, update, query, orderByChild, orderByKey, equalTo, limitToLast, endBefore } from 'firebase/database';
-import { db } from './firebase';
+import { db, auth } from './firebase';
 
 export interface Student {
     id: string;
@@ -28,7 +28,9 @@ export function useStudentStore(options: { autoListen?: boolean; pageSize?: numb
         try {
             const baseUrl = db.app.options.databaseURL?.replace(/\/$/, '');
             if (!baseUrl) return;
-            const res = await fetch(`${baseUrl}/${DB_PATH}.json?shallow=true`);
+            const token = await auth.currentUser?.getIdToken().catch(() => undefined);
+            const authParam = token ? `auth=${encodeURIComponent(token)}&` : '';
+            const res = await fetch(`${baseUrl}/${DB_PATH}.json?${authParam}shallow=true`);
             if (!res.ok) return;
             const data = await res.json();
             if (data && typeof data === 'object') {

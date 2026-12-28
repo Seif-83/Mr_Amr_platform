@@ -1,23 +1,28 @@
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ADMIN_PASSWORD } from '../constants';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { auth } from '../firebase';
 import {
     isBiometricSupported,
     hasRegisteredBiometric,
     authenticateWithBiometric
 } from '../biometricAuth';
 
+const SAVED_ADMIN_EMAIL_KEY = 'admin_last_email';
+
 const LoginSelection: React.FC = () => {
     const navigate = useNavigate();
     const [showPasswordInput, setShowPasswordInput] = useState(false);
+    const [email, setEmail] = useState(() => localStorage.getItem(SAVED_ADMIN_EMAIL_KEY) || '');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
+    const [loading, setLoading] = useState(false);
     const [biometricReady, setBiometricReady] = useState(false);
     const [biometricLoading, setBiometricLoading] = useState(false);
 
     useEffect(() => {
-        if (!hasRegisteredBiometric()) return;
+        if (!hasRegisteredBiometric() || !auth.currentUser) return;
         isBiometricSupported().then(ok => setBiometricReady(ok));
     }, []);
 
@@ -35,6 +40,10 @@ const LoginSelection: React.FC = () => {
         setError('');
         setBiometricLoading(true);
         try {
+            if (!auth.currentUser) {
+                setError('يرجى تسجيل الدخول بالبريد وكلمة المرور أولاً');
+                return;
+            }
             const ok = await authenticateWithBiometric();
             if (ok) {
                 finishTeacherLogin();
@@ -52,12 +61,22 @@ const LoginSelection: React.FC = () => {
         setShowPasswordInput(true);
     };
 
-    const handlePasswordSubmit = (e: React.FormEvent) => {
+    const handlePasswordSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (password === ADMIN_PASSWORD) {
+        if (!email.trim() || !password) {
+            setError('يرجى إدخال البريد الإلكتروني وكلمة المرور');
+            return;
+        }
+        setLoading(true);
+        setError('');
+        try {
+            await signInWithEmailAndPassword(auth, email.trim(), password);
+            localStorage.setItem(SAVED_ADMIN_EMAIL_KEY, email.trim());
             finishTeacherLogin();
-        } else {
-            setError('كلمة المرور غير صحيحة');
+        } catch {
+            setError('البريد الإلكتروني أو كلمة المرور غير صحيحة');
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -77,25 +96,35 @@ const LoginSelection: React.FC = () => {
                     </div>
 
                     <h2 className="text-3xl font-black text-slate-800 mb-2">تأكيد الهوية</h2>
-                    <p className="text-slate-500 mb-8">يرجى إدخال كلمة مرور المعلم للمتابعة</p>
+                    <p className="text-slate-500 mb-8">يرجى إدخال بيانات حساب المعلم للمتابعة</p>
 
-                    <form onSubmit={handlePasswordSubmit} className="space-y-6">
+                    <form onSubmit={handlePasswordSubmit} className="space-y-4">
+                        <input
+                            type="email"
+                            dir="ltr"
+                            value={email}
+                            onChange={(e) => { setEmail(e.target.value); setError(''); }}
+                            placeholder="البريد الإلكتروني للمعلم"
+                            className="input-glass text-center text-base font-bold !p-4"
+                            autoFocus={!email}
+                        />
                         <input
                             type="password"
                             value={password}
                             onChange={(e) => { setPassword(e.target.value); setError(''); }}
                             placeholder="كلمة المرور"
-                            className="input-glass text-center text-xl font-bold !p-5"
-                            autoFocus
+                            className="input-glass text-center text-xl font-bold !p-4"
+                            autoFocus={Boolean(email)}
                         />
                         {error && <p className="text-red-500 font-bold animate-shake">{error}</p>}
 
                         <div className="flex flex-col gap-4">
                             <button
                                 type="submit"
-                                className="btn-liquid w-full !py-4 text-xl"
+                                disabled={loading}
+                                className="btn-liquid w-full !py-4 text-xl disabled:opacity-60"
                             >
-                                دخول
+                                {loading ? 'جاري الدخول...' : 'دخول'}
                             </button>
                             {biometricReady && (
                                 <button

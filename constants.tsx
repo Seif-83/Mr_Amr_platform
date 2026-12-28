@@ -1,8 +1,6 @@
 
 import { PrepData } from './types';
 
-export const ADMIN_PASSWORD = 'Amr@0111664511';
-
 export const VALID_ACCESS_CODES = [
   '123',
   'amr-2025',

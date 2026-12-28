@@ -6,7 +6,9 @@ import { useContentStore } from '../useContentStore';
 import { useExamStore } from '../useExamStore';
 import { PrepLevel, Lesson } from '../types';
 import { isUploadedFile } from '../assetStore';
-import { DEFAULT_SITE_SETTINGS, ADMIN_PASSWORD } from '../constants';
+import { DEFAULT_SITE_SETTINGS } from '../constants';
+import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { auth } from '../firebase';
 import {
     isBiometricSupported,
     hasRegisteredBiometric,
@@ -443,18 +445,25 @@ const AdminDashboard: React.FC = () => {
         showSuccess('تم تحديث الدرس بنجاح ✓');
     };
 
-    const handleReset = (e?: React.FormEvent) => {
+    const handleReset = async (e?: React.FormEvent) => {
         if (e) e.preventDefault();
-        if (resetPassword.trim() !== ADMIN_PASSWORD) {
+        const email = auth.currentUser?.email || localStorage.getItem('admin_last_email') || '';
+        if (!email || !resetPassword.trim()) {
             setResetPasswordError('كلمة المرور غير صحيحة');
             return;
         }
-        resetToDefaults();
-        closeResetConfirmModal();
-        showSuccess('تم استعادة المحتوى الافتراضي ✓');
+        try {
+            await signInWithEmailAndPassword(auth, email, resetPassword);
+            resetToDefaults();
+            closeResetConfirmModal();
+            showSuccess('تم استعادة المحتوى الافتراضي ✓');
+        } catch {
+            setResetPasswordError('كلمة المرور غير صحيحة');
+        }
     };
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
+        await signOut(auth).catch(() => undefined);
         sessionStorage.removeItem('student_logged_in');
         sessionStorage.removeItem('student_name');
         sessionStorage.removeItem('student_phone');
