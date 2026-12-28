@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, onAuthStateChanged } from 'firebase/auth';
 import { auth } from '../firebase';
 import {
     isBiometricSupported,
@@ -22,8 +22,15 @@ const LoginSelection: React.FC = () => {
     const [biometricLoading, setBiometricLoading] = useState(false);
 
     useEffect(() => {
-        if (!hasRegisteredBiometric() || !auth.currentUser) return;
-        isBiometricSupported().then(ok => setBiometricReady(ok));
+        if (!hasRegisteredBiometric()) return;
+        const unsubscribe = onAuthStateChanged(auth, (user) => {
+            if (user) {
+                isBiometricSupported().then(ok => setBiometricReady(ok));
+            } else {
+                setBiometricReady(false);
+            }
+        });
+        return () => unsubscribe();
     }, []);
 
     const finishTeacherLogin = () => {
