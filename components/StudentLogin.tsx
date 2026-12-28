@@ -151,11 +151,13 @@ const StudentLogin: React.FC = () => {
 
                             <div>
                                 <label className="block text-right text-gray-700 font-bold mb-2 mr-2 text-sm text-gray-500">اختر المرحلة الدراسية:</label>
-                                <div className="grid grid-cols-3 gap-2">
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                     {[
                                         { id: '1st-prep', label: '1 إعدادي' },
                                         { id: '2nd-prep', label: '2 إعدادي' },
-                                        { id: '3rd-prep', label: '3 إعدادي' }
+                                        { id: '3rd-prep', label: '3 إعدادي' },
+                                        { id: '1st-sec', label: '1 ثانوي' },
+                                        { id: '2nd-sec', label: '2 ثانوي' }
                                     ].map((l) => (
                                         <button
                                             key={l.id}

@@ -11,7 +11,7 @@ const AdminExams: React.FC = () => {
   const { exams, createExam, updateExam, deleteExam } = useExamStore();
   const { levels } = useContentStore();
   const requestedLevel = searchParams.get('level') as PrepLevel | null;
-  const validRequestedLevel = requestedLevel && ['1st-prep', '2nd-prep', '3rd-prep'].includes(requestedLevel)
+  const validRequestedLevel = requestedLevel && ['1st-prep', '2nd-prep', '3rd-prep', '1st-sec', '2nd-sec'].includes(requestedLevel)
     ? requestedLevel
     : '1st-prep';
 
@@ -31,7 +31,17 @@ const AdminExams: React.FC = () => {
   const [listLevelFilter, setListLevelFilter] = useState<'all' | PrepLevel>(requestedLevel ? validRequestedLevel : 'all');
 
   const levelLabel = (lvl: PrepLevel | string) =>
-    lvl === '1st-prep' ? 'الصف الأول الإعدادي' : lvl === '2nd-prep' ? 'الصف الثاني الإعدادي' : lvl === '3rd-prep' ? 'الصف الثالث الإعدادي' : lvl;
+    lvl === '1st-prep'
+      ? 'الصف الأول الإعدادي'
+      : lvl === '2nd-prep'
+        ? 'الصف الثاني الإعدادي'
+        : lvl === '3rd-prep'
+          ? 'الصف الثالث الإعدادي'
+          : lvl === '1st-sec'
+            ? 'الصف الأول الثانوي'
+            : lvl === '2nd-sec'
+              ? 'الصف الثاني الثانوي'
+              : lvl;
 
   const filteredExams = listLevelFilter === 'all' ? exams : exams.filter(ex => ex.levelId === listLevelFilter);
 
@@ -370,6 +380,8 @@ const AdminExams: React.FC = () => {
                 { id: '1st-prep', label: 'الصف الأول الإعدادي' },
                 { id: '2nd-prep', label: 'الصف الثاني الإعدادي' },
                 { id: '3rd-prep', label: 'الصف الثالث الإعدادي' },
+                { id: '1st-sec', label: 'الصف الأول الثانوي' },
+                { id: '2nd-sec', label: 'الصف الثاني الثانوي' },
               ] as const
             ).map(tab => {
               const count = tab.id === 'all' ? exams.length : exams.filter(ex => ex.levelId === tab.id).length;

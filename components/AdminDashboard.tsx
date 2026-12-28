@@ -521,9 +521,11 @@ const AdminDashboard: React.FC = () => {
     };
 
     const tabs: { id: PrepLevel; label: string }[] = [
-        { id: '1st-prep', label: 'الصف الأول' },
-        { id: '2nd-prep', label: 'الصف الثاني' },
-        { id: '3rd-prep', label: 'الصف الثالث' },
+        { id: '1st-prep', label: 'الصف الأول الإعدادي' },
+        { id: '2nd-prep', label: 'الصف الثاني الإعدادي' },
+        { id: '3rd-prep', label: 'الصف الثالث الإعدادي' },
+        { id: '1st-sec', label: 'الصف الأول الثانوي' },
+        { id: '2nd-sec', label: 'الصف الثاني الثانوي' },
     ];
 
     const handleLevelImageUpload = (levelId: PrepLevel, file: File | null) => {

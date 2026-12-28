@@ -41,5 +41,21 @@ export const PREP_LEVELS_DATA: PrepData[] = [
     image: 'sections/3rd.jpeg',
     description: 'Master physics, genetics, and the wonders of the universe.',
     lessons: []
+  },
+  {
+    id: '1st-sec',
+    title: '1st Secondary',
+    titleAr: 'الصف الأول الثانوي',
+    image: 'sections/easy math.jpeg',
+    description: 'شرح منهج الرياضيات للصف الأول الثانوي.',
+    lessons: []
+  },
+  {
+    id: '2nd-sec',
+    title: '2nd Secondary',
+    titleAr: 'الصف الثاني الثانوي',
+    image: 'sections/easy math.jpeg',
+    description: 'شرح منهج الرياضيات للصف الثاني الثانوي.',
+    lessons: []
   }
 ];

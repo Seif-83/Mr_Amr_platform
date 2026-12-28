@@ -1,5 +1,5 @@
 
-export type PrepLevel = '1st-prep' | '2nd-prep' | '3rd-prep';
+export type PrepLevel = '1st-prep' | '2nd-prep' | '3rd-prep' | '1st-sec' | '2nd-sec';
 
 export interface Video {
   id: string;

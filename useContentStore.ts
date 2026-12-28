@@ -95,6 +95,16 @@ function start() {
                         lessons: toArray<any>(level.lessons).map(normalizeLesson),
                     } as PrepData;
                 });
+                const missingDefaults = PREP_LEVELS_DATA.filter(def => !levels.some(l => l.id === def.id));
+                if (missingDefaults.length > 0) {
+                    let nextIdx = entries.length;
+                    missingDefaults.forEach(def => {
+                        const key = String(nextIdx++);
+                        levelKeys.push(key);
+                        levels.push(def);
+                        set(ref(db, `${DB_PATH}/${key}`), def).catch(() => undefined);
+                    });
+                }
                 emit({ levels, isLoading: false, heavyBytes: measureHeavy(levels, state.siteSettings) });
             } else {
                 levelKeys = PREP_LEVELS_DATA.map((_, i) => String(i));

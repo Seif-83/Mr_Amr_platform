@@ -21,10 +21,22 @@ const AdminExamResults: React.FC = () => {
     { id: '1st-prep', label: 'الصف الأول الإعدادي', shortLabel: '1 إعدادي' },
     { id: '2nd-prep', label: 'الصف الثاني الإعدادي', shortLabel: '2 إعدادي' },
     { id: '3rd-prep', label: 'الصف الثالث الإعدادي', shortLabel: '3 إعدادي' },
+    { id: '1st-sec', label: 'الصف الأول الثانوي', shortLabel: '1 ثانوي' },
+    { id: '2nd-sec', label: 'الصف الثاني الثانوي', shortLabel: '2 ثانوي' },
   ];
 
   const levelLabel = (lvl: PrepLevel | string) =>
-    lvl === '1st-prep' ? '1 إعدادي' : lvl === '2nd-prep' ? '2 إعدادي' : lvl === '3rd-prep' ? '3 إعدادي' : '';
+    lvl === '1st-prep'
+      ? '1 إعدادي'
+      : lvl === '2nd-prep'
+        ? '2 إعدادي'
+        : lvl === '3rd-prep'
+          ? '3 إعدادي'
+          : lvl === '1st-sec'
+            ? '1 ثانوي'
+            : lvl === '2nd-sec'
+              ? '2 ثانوي'
+              : '';
 
   const filteredExams = levelFilter === 'all' ? exams : exams.filter(e => e.levelId === levelFilter);
 

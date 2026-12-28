@@ -17,7 +17,7 @@ const StudentManagement: React.FC = () => {
         removeStudent
     } = useStudentStore({ autoListen: true, pageSize: 20 });
     const [searchQuery, setSearchQuery] = useState('');
-    const [levelFilter, setLevelFilter] = useState<'all' | '1st-prep' | '2nd-prep' | '3rd-prep'>('all');
+    const [levelFilter, setLevelFilter] = useState<'all' | '1st-prep' | '2nd-prep' | '3rd-prep' | '1st-sec' | '2nd-sec'>('all');
     const [queryResults, setQueryResults] = useState<Student[] | null>(null);
     const [isQuerying, setIsQuerying] = useState(false);
     const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
@@ -76,11 +76,13 @@ const StudentManagement: React.FC = () => {
     const filteredStudents = isFilteredMode ? (queryResults ?? []) : students;
     const showSkeleton = isLoading || (isFilteredMode && isQuerying);
 
-    const levelTabs: { id: 'all' | '1st-prep' | '2nd-prep' | '3rd-prep'; label: string }[] = [
+    const levelTabs: { id: 'all' | '1st-prep' | '2nd-prep' | '3rd-prep' | '1st-sec' | '2nd-sec'; label: string }[] = [
         { id: 'all', label: 'الكل' },
         { id: '1st-prep', label: 'الصف الأول الإعدادي' },
         { id: '2nd-prep', label: 'الصف الثاني الإعدادي' },
         { id: '3rd-prep', label: 'الصف الثالث الإعدادي' },
+        { id: '1st-sec', label: 'الصف الأول الثانوي' },
+        { id: '2nd-sec', label: 'الصف الثاني الثانوي' },
     ];
 
     const formatDate = (dateStr: string) => {
@@ -243,7 +245,9 @@ const StudentManagement: React.FC = () => {
                                     <span className="inline-block px-3 py-1 bg-gray-100 rounded-full text-xs font-bold text-gray-600">
                                         {student.level === '1st-prep' ? '1 إعدادي' :
                                             student.level === '2nd-prep' ? '2 إعدادي' :
-                                                student.level === '3rd-prep' ? '3 إعدادي' : 'غير محدد'}
+                                                student.level === '3rd-prep' ? '3 إعدادي' :
+                                                    student.level === '1st-sec' ? '1 ثانوي' :
+                                                        student.level === '2nd-sec' ? '2 ثانوي' : 'غير محدد'}
                                     </span>
                                 </div>
                                 <div className="col-span-2 text-gray-600" dir="ltr">
@@ -292,7 +296,7 @@ const StudentManagement: React.FC = () => {
                                         <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
                                             <div className="rounded-xl bg-gray-50 p-3">
                                                 <p className="text-xs text-gray-400">المرحلة</p>
-                                                <p className="mt-1 font-bold text-gray-700">{student.level === '1st-prep' ? 'الأول الإعدادي' : student.level === '2nd-prep' ? 'الثاني الإعدادي' : student.level === '3rd-prep' ? 'الثالث الإعدادي' : 'غير محدد'}</p>
+                                                <p className="mt-1 font-bold text-gray-700">{student.level === '1st-prep' ? 'الأول الإعدادي' : student.level === '2nd-prep' ? 'الثاني الإعدادي' : student.level === '3rd-prep' ? 'الثالث الإعدادي' : student.level === '1st-sec' ? 'الأول الثانوي' : student.level === '2nd-sec' ? 'الثاني الثانوي' : 'غير محدد'}</p>
                                             </div>
                                             <div className="rounded-xl bg-gray-50 p-3" dir="ltr">
                                                 <p className="text-right text-xs text-gray-400">الهاتف</p>
