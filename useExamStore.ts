@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { ref, onValue, set, push, get, child, query, orderByChild, equalTo } from 'firebase/database';
+import { ref, onValue, set, push, get, child, update, query, orderByChild, equalTo } from 'firebase/database';
 import { db } from './firebase';
 import { Exam, ExamResult } from './types';
 
@@ -77,10 +77,7 @@ export function useExamStore() {
 
   const updateResult = useCallback(async (resultId: string, data: Partial<ExamResult>) => {
     const resRef = child(ref(db), `${EXAM_RESULTS_PATH}/${resultId}`);
-    const snapshot = await get(resRef);
-    if (!snapshot.exists()) throw new Error('Result not found');
-    const existing = snapshot.val();
-    await set(resRef, { ...existing, ...data });
+    await update(resRef, data as any);
   }, []);
 
   const getResultsForExam = useCallback(async (examId: string) => {

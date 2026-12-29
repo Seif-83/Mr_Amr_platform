@@ -150,9 +150,15 @@ const StudentExamPage: React.FC = () => {
         sessionStorage.setItem(`exam_ext_${exam.id}`, id);
       }
       setExtSubmitted(true);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert('فشل إرسال النتيجة');
+      const msg = String(err?.code || err?.message || '');
+      if (extResultId && /permission[_ -]?denied/i.test(msg)) {
+        setExtSubmitted(true);
+        alert('تم التسليم قبل كده');
+      } else {
+        alert('فشل إرسال النتيجة');
+      }
     } finally {
       setExtSubmitting(false);
     }
