@@ -55,14 +55,30 @@ function normalizeLesson(l: any): Lesson {
 
 function measureHeavy(levels: PrepData[], settings: SiteSettings): number {
     let total = 0;
-    const scan = (v: unknown) => {
-        if (typeof v === 'string') {
-            if (v.startsWith('data:')) total += v.length;
-        } else if (Array.isArray(v)) v.forEach(scan);
-        else if (v && typeof v === 'object') Object.values(v).forEach(scan);
-    };
-    scan(levels);
-    scan(settings);
+    for (const level of levels) {
+        if (isDataUrl(level.image) && level.image.length > 200_000) {
+            total += level.image.length;
+        }
+        for (const lesson of level.lessons || []) {
+            if (lesson.coverImage && isDataUrl(lesson.coverImage) && lesson.coverImage.length > 120_000) {
+                total += lesson.coverImage.length;
+            }
+            const mediaUrls = [
+                lesson.pdfUrl,
+                lesson.videoUrl,
+                ...(lesson.pdfFiles ?? []).map(p => p.pdfUrl),
+                ...(lesson.videos ?? []).map(v => v.videoUrl),
+            ];
+            for (const u of mediaUrls) {
+                if (isDataUrl(u) && !u!.startsWith('data:image/')) {
+                    total += u!.length;
+                }
+            }
+        }
+    }
+    if (isDataUrl(settings.heroImage) && settings.heroImage.length > 200_000) {
+        total += settings.heroImage.length;
+    }
     return total;
 }
 
